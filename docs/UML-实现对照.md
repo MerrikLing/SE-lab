@@ -107,6 +107,6 @@
 12. **`EventSnapshot` 增加 `session_locations`**：场次地点变更也必须触发重审；同时结构性变更前先同步派生起止时间再比较，避免场次时间修改漏判。
 13. **`EventPatch` 移到 `catalog/commands.py`**：Web 适配器只依赖命令/DTO，不再 import catalog 领域实体；`EventPatch` 仍由 `catalog.domain` 重导出以保持兼容。
 14. **跨模块只读协议**：`RegistrationService` / `SocialService` 只依赖 `EventBooking` / `SessionBooking` / `TicketBooking` / `EventRef` 协议，不再 import catalog 领域实体；检票授权经 `AccessRepository.assign_inspector`。
-15. **Web 只读视图仍有仓储访问**：Web 适配器在“我的报名、组织者活动列表、待审列表、检票场次、账号解析”中直接读仓储组装视图；领域实体 import 已移除，但尚未全部收敛为 application query DTO/端口（见 `docs/code-review-2026-11-27.md`）。
+15. **Web 只读视图已收敛为 application DTO**：`RegistrationView`、`OwnedEventView`、`PendingEventView`、`SessionCardView`、`UserSummary` 分别由 `RegistrationService.list_my_views`、`EventQueryService.list_owned`、`EventReviewService.list_pending`、`CheckInService.list_assigned_sessions`、`AuthService.profile/list_inspectors` 返回；handlers 不再直读 events/sessions/users/operations/reporting 仓储。剩余问题仅是 `handlers.py` 仍较大，可按角色拆分。
 16. **二维码呈现按约定只保留接口**：后端生成 HMAC 签名票证并验签；Web 以文本票证码展示，检票页支持粘贴/扫码枪输入。前端预留 `TicketPresentation.render` / `TicketPresentation.attachScanner` 两个 seam，未来接入 QR 图形或摄像头扫码时无需改页面；按用户决定不实现图形渲染与摄像头扫描（见 ADR 0005）。
 17. **OPTIONAL 未实现**：审计归档、XLSX、>5000 条异步分批取消、读模型投影、对账任务（设计 §10 明确可省）。

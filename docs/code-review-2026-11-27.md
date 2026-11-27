@@ -12,7 +12,7 @@
 | # | 问题 | 处理 |
 |---|---|---|
 | 1 | `registration/services.py`、`social/services.py` import catalog 领域实体；`catalog/services.py` 构造 identity 实体 `SessionAssignment` | `registration`/`social` 改用自身只读协议 `EventBooking/SessionBooking/TicketBooking/EventRef`；检票授权改走 `AccessRepository.assign_inspector` |
-| 2 | Web 适配器 import `catalog.domain.EventPatch`、`identity.domain.User` 并直接读仓储 | `EventPatch` 移到 `catalog/commands.py`，Web 只 import 命令；移除 `User` 仅类型 import。**仓储直读仍是遗留项**（见下） |
+| 2 | Web 适配器 import `catalog.domain.EventPatch`、`identity.domain.User` 并直接读仓储 | `EventPatch` 移到 `catalog/commands.py`；仅类型 import 移除。**已收敛只读视图**：`RegistrationView/OwnedEventView/PendingEventView/SessionCardView/UserSummary` 由应用服务返回，handlers 不再直读 events/sessions/users/operations/reporting 仓储 |
 | 3 | `shared/ports.py` TYPE_CHECKING 反向 import `audit.domain` / `notification.domain` | `AuditEntry` 直接从 `shared.audit` 引用；`NotificationSender` 以 `object` 接收消息，移除反向依赖 |
 | 4 | `EventSessionRepository.save_metadata` 的票种 INSERT 写 `sold_count`；`add` 写 `booked_count/next_waitlist_no/sold_count` | 两条路径都省略计数列，依赖默认 0；席位适配器是唯一递增写者（ADR 0002/0004） |
 
@@ -21,7 +21,7 @@
 - `AccessContext.now`、`ActorContext.auth_session_id` 写入后未读；`utc_now` 未使用；`UnitOfWork/Clock/AuditQueryPort` 协议仅作契约。部分属于设计契约，保留。
 - `DomainEvent` 使用字符串 payload；`notification` 以 `"true"` 判审核结果。属于设计事件契约，保留。
 - `AccessContext` 装配在 4 个服务重复；测试 fixture 在 3 个 catalog 测试文件重复；`_dt` 在 Web 与 SQLite 适配器含义不同。低风险，暂不重构。
-- `web/handlers.py` 约 1100 行、混合 7 类角色流程；Web 仍在“我的报名、组织者列表、待审列表、检票场次、账号解析”中直接读仓储组装视图。建议后续增加 application query DTO/端口，并按角色拆分 handler。
+- `web/handlers.py` 约 1100 行、混合 7 类角色流程；只读视图已收敛为应用 DTO，剩余建议仅是按角色拆分 handler。
 - `EventSessionRepository.add` 不再写计数，已按 ADR 收紧；`EventRepository.add` 仍写派生字段，属于创建时的初始快照，已由 `save_derived` 与后续 `save` 分工。
 
 ## Spec
@@ -53,6 +53,6 @@
 
 ## 后续建议（按优先级）
 
-1. 将 Web 的只读视图收敛为 application query DTO/端口，并按角色拆分 `handlers.py`。
+1. 按角色拆分 `handlers.py`（只读视图 DTO 已收敛，见 Standards #2）。
 2. 去重 catalog 测试 fixture，统一 `_dt` 命名，按需清理未读审计上下文字段。
 3. QR 图形/摄像头扫码不实现：已按用户决定保留前端 seam（ADR 0005），当前使用文本票证码 + 粘贴/扫码枪。
