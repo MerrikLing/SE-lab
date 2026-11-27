@@ -144,8 +144,8 @@ class EventDetailView:
     location: str
     description: str
     cover_url: str | None
-    start_at: datetime
-    end_at: datetime
+    start_at: datetime | None
+    end_at: datetime | None
     sale_start_at: datetime
     registration_deadline: datetime
     organizer_name: str

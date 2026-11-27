@@ -12,13 +12,20 @@ from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.identity.ports import AccessRepository, UserRepository
 from ticketing.shared.audit import new_audit_entry
 from ticketing.shared.context import AccessContext, ActorContext
-from ticketing.shared.dto import DomainEvent, Page, PageRequest
+from ticketing.shared.dto import (
+    DomainEvent,
+    EventCardView,
+    EventDetailView,
+    EventSearchCriteria,
+    Page,
+    PageRequest,
+)
 from ticketing.shared.errors import (
     ConcurrencyConflict,
     NotFoundError,
     ValidationError,
 )
-from ticketing.shared.ports import AuditPort, OutboxPort
+from ticketing.shared.ports import AuditPort, EventSearchReadPort, OutboxPort
 from ticketing.shared.types import (
     Action,
     EventId,
@@ -338,6 +345,35 @@ def _review_event(
             "revision": str(event.revision),
         },
     )
+
+
+class EventQueryService:
+    def __init__(
+        self, *, events: EventRepository, search: EventSearchReadPort
+    ) -> None:
+        self._events = events
+        self._search = search
+
+    def search(self, criteria: EventSearchCriteria) -> Page[EventCardView]:
+        return self._search.search(criteria)
+
+    def get_detail(
+        self, event_id: EventId, viewer: ActorContext | None
+    ) -> EventDetailView:
+        event = self._events.get(event_id)
+        if event is None:
+            raise NotFoundError("活动不存在")
+        if not event.is_visible_in_search():
+            visible_to_viewer = viewer is not None and (
+                viewer.has_role(Role.ADMIN)
+                or viewer.user_id == event.organizer_id
+            )
+            if not visible_to_viewer:
+                raise NotFoundError("活动不存在")
+        detail = self._search.get_detail(event_id, viewer)
+        if detail is None:
+            raise NotFoundError("活动不存在")
+        return detail
 
 
 class SessionManagementService:

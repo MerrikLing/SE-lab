@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, Mapping
+from typing import TYPE_CHECKING, ClassVar, Mapping, Sequence
 
+from ticketing.shared.dto import SortSpec
 from ticketing.shared.errors import IllegalTransition, ValidationError
 from ticketing.shared.types import EventStatus
 
@@ -87,6 +88,21 @@ class EditReviewPolicy:
             getattr(before, field) != getattr(after, field)
             for field in self._COMPARED
         )
+
+
+class SortPlan:
+    ALLOWED: ClassVar[Mapping[str, str]] = {
+        "start_at": "start_at",
+        "price": "min_price",
+        "published_at": "published_at",
+    }
+    MAX_KEYS: ClassVar[int] = 3
+
+    def normalize(
+        self, raw: Sequence[tuple[str, bool]]
+    ) -> tuple[SortSpec, ...]:
+        allowed = [SortSpec(field, desc) for field, desc in raw if field in self.ALLOWED]
+        return tuple(allowed[: self.MAX_KEYS])
 
 
 def ensure_publishable(event: "Event", sessions: list["EventSession"]) -> None:
