@@ -71,4 +71,66 @@ CREATE TABLE IF NOT EXISTS session_assignment (
   PRIMARY KEY (session_id, inspector_id)
 );
 
+CREATE TABLE IF NOT EXISTS event (
+  id                    TEXT PRIMARY KEY,
+  organizer_id          TEXT NOT NULL REFERENCES app_user(id),
+  title                 TEXT NOT NULL,
+  category              TEXT NOT NULL,
+  location              TEXT NOT NULL,
+  description           TEXT NOT NULL DEFAULT '',
+  cover_url             TEXT,
+  start_at              TEXT,
+  end_at                TEXT,
+  sale_start_at         TEXT NOT NULL,
+  registration_deadline TEXT NOT NULL,
+  status                TEXT NOT NULL,
+  visibility            TEXT NOT NULL,
+  delisting_reason      TEXT,
+  review_note           TEXT,
+  reviewed_by           TEXT REFERENCES app_user(id),
+  reviewed_at           TEXT,
+  min_price             TEXT,
+  published_at          TEXT,
+  created_at            TEXT NOT NULL,
+  updated_at            TEXT NOT NULL,
+  revision              INTEGER NOT NULL DEFAULT 0,
+  version               INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_organizer ON event(organizer_id);
+CREATE INDEX IF NOT EXISTS idx_event_status ON event(status, visibility, start_at);
+CREATE INDEX IF NOT EXISTS idx_event_location ON event(location, start_at);
+CREATE INDEX IF NOT EXISTS idx_event_min_price ON event(min_price);
+
+CREATE TABLE IF NOT EXISTS event_session (
+  id               TEXT PRIMARY KEY,
+  event_id         TEXT NOT NULL REFERENCES event(id),
+  start_at         TEXT NOT NULL,
+  end_at           TEXT NOT NULL,
+  location         TEXT NOT NULL,
+  capacity         INTEGER NOT NULL,
+  booked_count     INTEGER NOT NULL DEFAULT 0,
+  next_waitlist_no INTEGER NOT NULL DEFAULT 0,
+  settled_at       TEXT,
+  version          INTEGER NOT NULL DEFAULT 0,
+  CHECK (booked_count <= capacity),
+  CHECK (booked_count >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_event ON event_session(event_id);
+CREATE INDEX IF NOT EXISTS idx_session_end ON event_session(end_at, settled_at);
+
+CREATE TABLE IF NOT EXISTS ticket_type (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES event_session(id),
+  name       TEXT NOT NULL,
+  price      TEXT NOT NULL,
+  quota      INTEGER NOT NULL,
+  sold_count INTEGER NOT NULL DEFAULT 0,
+  CHECK (sold_count <= quota),
+  CHECK (sold_count >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ticket_session ON ticket_type(session_id);
+
 PRAGMA user_version = 1;
