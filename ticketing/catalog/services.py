@@ -7,7 +7,6 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Callable
 
-from ticketing.identity.domain import SessionAssignment
 from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.identity.ports import AccessRepository, UserRepository
 from ticketing.shared.audit import new_audit_entry
@@ -638,13 +637,8 @@ class SessionManagementService:
         inspector = self._users.get_user(inspector_id)
         if inspector is None or not inspector.has_role(Role.INSPECTOR):
             raise ValidationError("只能分配检票员角色")
-        self._access_repo.add_assignment(
-            SessionAssignment(
-                session_id=session_id,
-                inspector_id=inspector_id,
-                assigned_by=actor.user_id,
-                assigned_at=now,
-            )
+        self._access_repo.assign_inspector(
+            session_id, inspector_id, actor.user_id, now
         )
         self._audit.record_success(
             new_audit_entry(

@@ -120,6 +120,22 @@ class SqliteAccessRepository:
         ).fetchone()
         return row is not None
 
+    def assign_inspector(
+        self,
+        session_id: EventSessionId,
+        inspector_id: UserId,
+        assigned_by: UserId,
+        now: datetime,
+    ) -> None:
+        self.add_assignment(
+            SessionAssignment(
+                session_id=session_id,
+                inspector_id=inspector_id,
+                assigned_by=assigned_by,
+                assigned_at=now,
+            )
+        )
+
     def add_assignment(self, assignment: SessionAssignment) -> None:
         self._conn.execute(
             """

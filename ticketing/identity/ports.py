@@ -40,6 +40,13 @@ class AccessRepository(Protocol):
         self, session_id: EventSessionId, inspector_id: UserId
     ) -> bool: ...
     def add_assignment(self, assignment: SessionAssignment) -> None: ...
+    def assign_inspector(
+        self,
+        session_id: EventSessionId,
+        inspector_id: UserId,
+        assigned_by: UserId,
+        now: datetime,
+    ) -> None: ...
     def remove_assignment(
         self, session_id: EventSessionId, inspector_id: UserId, now: datetime
     ) -> None: ...
