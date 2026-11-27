@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发现活动 · 场次</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="content">
+      <div class="topbar">
+        <div class="crumb"><b>DISCOVER</b> / 发现活动</div>
+        <div class="top-actions">
+          <span class="pill"><span class="live-dot"></span>售票中</span>
+        </div>
+      </div>
+
+      <section class="page-head compact">
+        <div>
+          <div class="eyebrow">CITY &amp; CULTURE / AUTUMN 2026</div>
+          <h1 class="display">这周，去现场。</h1>
+          <p class="lede">从 livehouse 到深夜讲座，把日程表上的空白留给真实发生的事。按地点、时间和票价筛选，找到下一场。</p>
+        </div>
+        <div class="counts">
+          <div><strong id="result-count">—</strong><span>可报名活动 / LIVE</span></div>
+        </div>
+      </section>
+
+      <form id="filters" class="filters">
+        <div class="field">
+          <label for="f-keyword">关键词</label>
+          <input class="input" id="f-keyword" name="keyword" placeholder="活动名或举办方">
+        </div>
+        <div class="field">
+          <label for="f-location">地点</label>
+          <input class="input" id="f-location" name="location" placeholder="中心广场">
+        </div>
+        <div class="field">
+          <label for="f-from">开始日期</label>
+          <input class="input" id="f-from" name="start_from" type="date">
+        </div>
+        <div class="field">
+          <label for="f-organizer">举办方</label>
+          <input class="input" id="f-organizer" name="organizer" placeholder="举办方名称">
+        </div>
+        <div class="field">
+          <label for="f-min">最低价</label>
+          <input class="input" id="f-min" name="min_price" inputmode="decimal" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="f-max">最高价</label>
+          <input class="input" id="f-max" name="max_price" inputmode="decimal" placeholder="999">
+        </div>
+        <div class="field">
+          <label for="f-sort">排序</label>
+          <select class="input" id="f-sort" name="sort">
+            <option value="start_at">时间优先</option>
+            <option value="-start_at">时间倒序</option>
+            <option value="price">票价从低到高</option>
+            <option value="-price">票价从高到低</option>
+            <option value="start_at,-price">时间优先 · 票价次之</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">筛选</button>
+      </form>
+
+      <div id="cards" class="cards"></div>
+      <div id="empty" class="empty hidden">没有符合条件的活动。试试放宽地点、日期或价格。</div>
+      <div class="pager">
+        <button class="btn btn-sm btn-ghost" id="prev" type="button" disabled>上一页</button>
+        <span class="mono" id="pager-label">—</span>
+        <button class="btn btn-sm btn-ghost" id="next" type="button" disabled>下一页</button>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script src="discover.js"></script>
+</body>
+</html>

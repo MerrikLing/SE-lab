@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的票夹 · 场次</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="content">
+      <div class="topbar">
+        <div class="crumb"><b>TICKETS</b> / 我的票夹</div>
+        <div class="top-actions"><a class="btn btn-sm btn-ghost" href="/discover.html">继续找活动</a></div>
+      </div>
+
+      <section class="page-head compact">
+        <div>
+          <div class="eyebrow">MY / TICKETS</div>
+          <h1 class="display">我的票夹</h1>
+          <p class="lede">报名、候补、签到与消息都在这里。二维码只在需要时生成，由服务端签名。</p>
+        </div>
+      </section>
+
+      <div class="section-head"><h2>报名记录</h2><span class="mono muted" id="reg-count" style="font-size:9px">—</span></div>
+      <div id="registrations" class="record-list"></div>
+      <div id="reg-empty" class="empty hidden">还没有报名。去发现页找一场活动。</div>
+
+      <div class="section-head" id="messages"><h2>消息中心</h2><span class="mono muted" id="msg-count" style="font-size:9px">—</span></div>
+      <div id="messages-list" class="panel"></div>
+
+      <div class="section-head"><h2>我的举报</h2><span class="mono muted" id="report-count" style="font-size:9px">—</span></div>
+      <div id="reports-list" class="panel"></div>
+
+      <div class="section-head" id="apply"><h2>申请成为组织者</h2></div>
+      <div class="panel" id="apply-panel">
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 10px">注册账号默认是参与者。提交申请后由平台管理员审批；通过后可以创建活动。</p>
+        <form id="apply-form" class="stack">
+          <div class="field">
+            <label for="apply-reason">申请理由</label>
+            <textarea class="input" id="apply-reason" name="reason" rows="3" placeholder="说明你计划举办的活动"></textarea>
+          </div>
+          <button class="btn btn-sm btn-primary" type="submit">提交申请</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script src="my.js"></script>
+</body>
+</html>

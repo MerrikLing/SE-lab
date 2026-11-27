@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · 场次</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="login-body">
+<main class="login-shell">
+  <section class="login-art">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <div>
+        <div class="brand-name">场次</div>
+        <div class="brand-sub">TICKET / 2026</div>
+      </div>
+    </div>
+    <div>
+      <div class="eyebrow">CITY &amp; CULTURE / AUTUMN 2026</div>
+      <h1 class="display">去现场。<br>把空白留给发生。</h1>
+      <p class="lede">报名、候补、扫码入场，一条线走完。组织者在这里发布场次，检票员在闸口验票，管理员处理审核与治理。</p>
+    </div>
+    <article class="ticket login-ticket">
+      <div class="ticket-stub">
+        <div>
+          <div class="code">TICKET-01</div>
+          <div class="date">01/10</div>
+          <div class="day">SAT · 19:30</div>
+        </div>
+        <div class="barcode"></div>
+      </div>
+      <div class="body">
+        <div class="between">
+          <div class="eyebrow">今晚 · 现场</div>
+          <span class="stamp orange">凭票入场</span>
+        </div>
+        <h2>城市音乐会</h2>
+        <div class="meta muted">中心广场 · 19:30 开始 · 普通票 ¥10</div>
+        <div class="meta muted">同一场次每位参与者限 1 张；二维码由服务端签名。</div>
+      </div>
+    </article>
+  </section>
+
+  <section class="login-panel">
+    <div class="auth-card">
+      <div class="eyebrow">ACCOUNT / 场次</div>
+      <h2>进入系统</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="active" data-tab="login" role="tab">登录</button>
+        <button type="button" data-tab="register" role="tab">注册</button>
+      </div>
+
+      <form id="login-form" class="stack">
+        <div class="field">
+          <label for="login-account">账号</label>
+          <input class="input" id="login-account" name="account" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="login-password">密码</label>
+          <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required>
+          <div class="hint">连续 5 次失败将锁定 15 分钟；会话闲置 30 分钟失效。</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">登录</button>
+          <span class="mono muted" style="font-size:9px">演示管理员：admin / Admin1234</span>
+        </div>
+      </form>
+
+      <form id="register-form" class="stack hidden">
+        <div class="field">
+          <label for="reg-account">账号</label>
+          <input class="input" id="reg-account" name="account" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="reg-name">显示名</label>
+          <input class="input" id="reg-name" name="display_name" required>
+        </div>
+        <div class="field">
+          <label for="reg-phone">手机号</label>
+          <input class="input" id="reg-phone" name="phone" inputmode="tel" required>
+        </div>
+        <div class="field">
+          <label for="reg-password">密码</label>
+          <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" required>
+          <div class="hint">至少 8 位，同时包含字母和数字。注册后为参与者；组织者身份需管理员审批。</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-accent" type="submit">创建参与者账号</button>
+        </div>
+      </form>
+
+      <p id="auth-message" class="notice hidden" role="alert"></p>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+<script src="login.js"></script>
+</body>
+</html>
