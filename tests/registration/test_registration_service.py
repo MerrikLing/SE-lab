@@ -4,6 +4,7 @@ from datetime import timedelta
 from ticketing.identity.domain import BlacklistEntry
 from ticketing.registration.domain import Registration
 from ticketing.registration.dto import RegisterCommand, RegistrationOutcomeStatus
+from ticketing.shared.dto import AuditFilter
 from ticketing.shared.errors import ConflictError, PermissionDenied, ValidationError
 from ticketing.shared.types import RegistrationId, RegistrationStatus
 
@@ -29,6 +30,17 @@ class RegistrationServiceTest(RegistrationTestBase):
         ]
         self.assertEqual(len(confirmed), 1)
         self.assertEqual(confirmed[0].payload["participant_id"], str(self.alice.id))
+
+        entries = self.audit.query(
+            AuditFilter(
+                target_type="event_session", target_id=str(self.session.id)
+            ),
+            self.admin_actor,
+        )
+        created = next(
+            item for item in entries.items if item.action == "registration:create"
+        )
+        self.assertEqual(len(created.after["outcomes"]), 1)
 
     def test_idempotent_replay_returns_original_result(self) -> None:
         first = self.submit_registration(key="same-key")

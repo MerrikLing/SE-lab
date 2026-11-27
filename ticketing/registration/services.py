@@ -13,7 +13,7 @@ from ticketing.catalog.ports import EventRepository, EventSessionRepository, Sea
 from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.identity.ports import AccessRepository, UserRepository
 from ticketing.shared.audit import new_audit_entry
-from ticketing.shared.context import AccessContext, ActorContext
+from ticketing.shared.context import SYSTEM_ACTOR, AccessContext, ActorContext
 from ticketing.shared.dto import DomainEvent, IdempotencyRecord, TicketToken
 from ticketing.shared.errors import (
     ConflictError,
@@ -143,7 +143,9 @@ class RegistrationService:
                 actor=actor,
                 target_type="event_session",
                 target_id=str(session.id),
-                after={"outcomes": len(outcomes)},
+                after={
+                    "outcomes": [outcome.to_dict() for outcome in outcomes]
+                },
                 now=cmd.now,
             )
         )
@@ -182,7 +184,9 @@ class RegistrationService:
 
         promoted: Registration | None = None
         if original_status is RegistrationStatus.REGISTERED:
-            promoted = self._promote_next(event, session, registration, now)
+            promoted = self._promote_next(
+                event, session, registration, actor, now
+            )
             if promoted is None:
                 self._seats.release(session.id, registration.ticket_type_id)
 
@@ -293,6 +297,20 @@ class RegistrationService:
                 self._outbox.enqueue(
                     _promoted_event(event, session, fresh, ticket.name, now)
                 )
+                self._audit.record_success(
+                    new_audit_entry(
+                        action="registration:promote",
+                        actor=SYSTEM_ACTOR,
+                        target_type="registration",
+                        target_id=str(fresh.id),
+                        before={"status": "waitlisted"},
+                        after={
+                            "status": "registered",
+                            "seat_no": fresh.seat_no,
+                        },
+                        now=now,
+                    )
+                )
                 promoted += 1
 
     def _promote_next(
@@ -300,6 +318,7 @@ class RegistrationService:
         event: Event,
         session: EventSession,
         canceled: Registration,
+        actor: ActorContext,
         now: datetime,
     ) -> Registration | None:
         after_waitlist_no: int | None = None
@@ -337,6 +356,20 @@ class RegistrationService:
                             fresh,
                             ticket.name if ticket else "",
                             now,
+                        )
+                    )
+                    self._audit.record_success(
+                        new_audit_entry(
+                            action="registration:promote",
+                            actor=actor,
+                            target_type="registration",
+                            target_id=str(fresh.id),
+                            before={"status": "waitlisted"},
+                            after={
+                                "status": "registered",
+                                "seat_no": fresh.seat_no,
+                            },
+                            now=now,
                         )
                     )
                     return fresh
@@ -428,6 +461,7 @@ class RegistrationService:
         except ConflictError:
             existing = self._registrations.find_active(session.id, beneficiary)
             if existing is not None:
+                self._seats.release(session.id, ticket.id)
                 return RegistrationOutcome(
                     participant_id=beneficiary,
                     status=RegistrationOutcomeStatus.ALREADY_REGISTERED,

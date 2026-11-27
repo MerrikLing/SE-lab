@@ -1,5 +1,6 @@
 import unittest
 
+from ticketing.shared.dto import AuditFilter
 from ticketing.shared.errors import IllegalTransition, PermissionDenied, ValidationError
 from ticketing.shared.types import (
     CancelOutcome,
@@ -37,6 +38,15 @@ class CancellationTest(RegistrationTestBase):
         self.assertIn(
             "RegistrationPromoted",
             [event.event_type for event in self.outbox.events],
+        )
+        entries = self.audit.query(
+            AuditFilter(
+                target_type="registration", target_id=str(bob.registration_id)
+            ),
+            self.admin_actor,
+        )
+        self.assertIn(
+            "registration:promote", [item.action for item in entries.items]
         )
 
     def test_cancel_waitlisted_refunds_without_releasing_seat(self) -> None:
@@ -110,6 +120,15 @@ class CancellationTest(RegistrationTestBase):
         self.assertEqual(record.status, RegistrationStatus.REGISTERED)
         self.assertEqual(record.seat_no, 2)
         self.assertEqual(self.seats.snapshot(self.session.id).booked, 2)
+        entries = self.audit.query(
+            AuditFilter(
+                target_type="registration", target_id=str(bob.registration_id)
+            ),
+            self.admin_actor,
+        )
+        self.assertIn(
+            "registration:promote", [item.action for item in entries.items]
+        )
 
     def test_show_ticket_signs_registration_nonce(self) -> None:
         alice = self.submit_registration().outcomes[0]
