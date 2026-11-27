@@ -44,7 +44,7 @@
     try {
       const rows = await App.api(`/api/sessions/${encodeURIComponent(sessionId)}/roster`);
       roster.innerHTML = rows.length
-        ? `<table class="table"><thead><tr><th>姓名</th><th>手机</th><th>状态</th><th>票种</th><th>座位/候补</th><th>签到</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${App.escape(row.participant_name)}</td><td class="num">${App.escape(row.phone)}</td><td>${App.statusStamp(row.status)}</td><td>${App.escape(row.ticket_type)}</td><td class="num">${row.seat_no || row.waitlist_no || ""}</td><td class="num">${App.escape(App.fmtDateTime(row.checked_in_at))}</td></tr>`).join("")}</tbody></table>`
+        ? `<table class="table"><thead><tr><th>报名号</th><th>姓名</th><th>手机</th><th>状态</th><th>票种</th><th>座位/候补</th><th>签到</th></tr></thead><tbody>${rows.map((row) => `<tr><td class="num">${App.escape(row.registration_id)}</td><td>${App.escape(row.participant_name)}</td><td class="num">${App.escape(row.phone)}</td><td>${App.statusStamp(row.status)}</td><td>${App.escape(row.ticket_type)}</td><td class="num">${row.seat_no || row.waitlist_no || ""}</td><td class="num">${App.escape(App.fmtDateTime(row.checked_in_at))}</td></tr>`).join("")}</tbody></table>`
         : '<div class="empty" style="margin:0">暂无报名。</div>';
     } catch (error) {
       App.handleError(error);

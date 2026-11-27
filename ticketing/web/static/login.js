@@ -25,7 +25,6 @@
       location.replace("/discover.html");
     } catch (error) {
       showMessage(error.message);
-      throw error;
     }
   });
 
@@ -45,7 +44,6 @@
       showMessage("注册成功，请登录。", true);
     } catch (error) {
       showMessage(error.message);
-      throw error;
     }
   });
 
