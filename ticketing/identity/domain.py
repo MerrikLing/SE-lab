@@ -32,14 +32,10 @@ class User:
         return role in self.roles
 
     def grant_role(self, role: Role, now: datetime) -> None:
-        if role not in self.roles:
-            self.roles.add(role)
-            self.version += 1
+        self.roles.add(role)
 
     def revoke_role(self, role: Role, now: datetime) -> None:
-        if role in self.roles:
-            self.roles.discard(role)
-            self.version += 1
+        self.roles.discard(role)
 
 
 @dataclass

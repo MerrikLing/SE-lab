@@ -98,11 +98,9 @@ class UserTest(unittest.TestCase):
         )
         user.grant_role(Role.ORGANIZER, NOW)
         self.assertTrue(user.has_role(Role.ORGANIZER))
-        self.assertEqual(user.version, 1)
 
         user.revoke_role(Role.ORGANIZER, NOW)
         self.assertFalse(user.has_role(Role.ORGANIZER))
-        self.assertEqual(user.version, 2)
 
 
 class AuthSessionTest(unittest.TestCase):

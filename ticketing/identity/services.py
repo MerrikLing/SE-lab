@@ -7,10 +7,12 @@ from datetime import datetime
 
 from ticketing.shared.audit import new_audit_entry
 from ticketing.shared.context import AccessContext, ActorContext
+from ticketing.shared.dto import Page, PageRequest
 from ticketing.shared.errors import (
     AccountLocked,
     AuthenticationError,
     ConflictError,
+    NotFoundError,
     PermissionDenied,
     ValidationError,
 )
@@ -23,7 +25,7 @@ from ticketing.shared.types import (
     UserId,
 )
 
-from .domain import OrganizerApplication, User
+from .domain import BlacklistEntry, OrganizerApplication, User
 from .dto import LoginCommand, LoginResult, RegisterUserCommand
 from .policies import (
     AccessPolicy,
@@ -191,5 +193,149 @@ class AuthService:
                 target_id=str(user.id) if user else cmd.account.strip(),
                 now=cmd.now,
                 result=AuditResult.FAILURE,
+            )
+        )
+
+
+class AccountAdminService:
+    def __init__(
+        self,
+        *,
+        users: UserRepository,
+        access: AccessRepository,
+        audit: AuditPort,
+        access_policy: AccessPolicy | None = None,
+    ) -> None:
+        self._users = users
+        self._access = access
+        self._audit = audit
+        self._access_policy = access_policy or AccessPolicy(default_access_rules())
+
+    def list_pending_applications(
+        self, actor: ActorContext, page: PageRequest
+    ) -> Page[OrganizerApplication]:
+        self._access_policy.require(AccessContext(actor=actor), Action.ORG_APPROVE)
+        return self._access.list_pending_applications(page)
+
+    def approve_organizer(
+        self,
+        app_id: str,
+        approve: bool,
+        note: str,
+        actor: ActorContext,
+        now: datetime,
+    ) -> OrganizerApplication:
+        self._access_policy.require(AccessContext(actor=actor), Action.ORG_APPROVE)
+        application = self._access.get_application(app_id)
+        if application is None:
+            raise NotFoundError("组织者申请不存在")
+
+        before = {"status": application.status.value}
+        if approve:
+            application.approve(actor.user_id, now)
+        else:
+            application.reject(actor.user_id, note, now)
+        self._access.save_application(application)
+
+        if approve:
+            user = self._users.get_user(application.applicant_id)
+            if user is None:
+                raise NotFoundError("申请人不存在")
+            user.grant_role(Role.ORGANIZER, now)
+            self._users.save_user(user)
+
+        self._audit.record_success(
+            new_audit_entry(
+                action="organizer:approve" if approve else "organizer:reject",
+                actor=actor,
+                target_type="organizer_application",
+                target_id=application.id,
+                before=before,
+                after={"status": application.status.value},
+                now=now,
+            )
+        )
+        return application
+
+    def change_role(
+        self,
+        user_id: UserId,
+        role: Role,
+        grant: bool,
+        actor: ActorContext,
+        now: datetime,
+    ) -> User:
+        self._access_policy.require(AccessContext(actor=actor), Action.ROLE_MANAGE)
+        user = self._users.get_user(user_id)
+        if user is None:
+            raise NotFoundError("用户不存在")
+
+        before = {"roles": sorted(item.value for item in user.roles)}
+        if grant:
+            user.grant_role(role, now)
+        else:
+            user.revoke_role(role, now)
+        self._users.save_user(user)
+
+        self._audit.record_success(
+            new_audit_entry(
+                action="user:role",
+                actor=actor,
+                target_type="user",
+                target_id=str(user.id),
+                before=before,
+                after={"roles": sorted(item.value for item in user.roles)},
+                now=now,
+            )
+        )
+        return user
+
+    def blacklist(
+        self, participant_id: UserId, reason: str, actor: ActorContext, now: datetime
+    ) -> None:
+        self._access_policy.require(
+            AccessContext(
+                actor=actor, owner_id=actor.user_id, participant_id=participant_id
+            ),
+            Action.BLACKLIST,
+        )
+        if not reason.strip():
+            raise ValidationError("拉黑必须填写理由")
+        self._access.add_blacklist(
+            BlacklistEntry(
+                organizer_id=actor.user_id,
+                participant_id=participant_id,
+                reason=reason.strip(),
+                created_at=now,
+            )
+        )
+        self._audit.record_success(
+            new_audit_entry(
+                action="blacklist:add",
+                actor=actor,
+                target_type="user",
+                target_id=str(participant_id),
+                after={"reason": reason.strip()},
+                now=now,
+            )
+        )
+
+    def unblacklist(
+        self, participant_id: UserId, actor: ActorContext, now: datetime
+    ) -> None:
+        self._access_policy.require(
+            AccessContext(
+                actor=actor, owner_id=actor.user_id, participant_id=participant_id
+            ),
+            Action.BLACKLIST,
+        )
+        self._access.remove_blacklist(actor.user_id, participant_id)
+        self._audit.record_success(
+            new_audit_entry(
+                action="blacklist:remove",
+                actor=actor,
+                target_type="user",
+                target_id=str(participant_id),
+                now=now,
             )
         )
