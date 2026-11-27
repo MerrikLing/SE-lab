@@ -6,7 +6,7 @@ import sqlite3
 from typing import Collection, Sequence
 
 from ticketing.registration.domain import CheckIn, Registration
-from ticketing.shared.errors import ConcurrencyConflict
+from ticketing.shared.errors import ConcurrencyConflict, ConflictError
 from ticketing.shared.timeutil import from_iso, to_iso
 from ticketing.shared.types import (
     CheckInMethod,
@@ -50,32 +50,35 @@ class SqliteRegistrationRepository:
         return self.get(registration_id)
 
     def add(self, registration: Registration) -> None:
-        self._conn.execute(
-            """
-            INSERT INTO registration
-              (id, event_id, session_id, ticket_type_id, participant_id,
-               purchaser_id, status, waitlist_no, seat_no, payment_status,
-               payment_ref, qr_nonce, created_at, updated_at, version)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                str(registration.id),
-                str(registration.event_id),
-                str(registration.session_id),
-                str(registration.ticket_type_id),
-                str(registration.participant_id),
-                str(registration.purchaser_id),
-                registration.status.value,
-                registration.waitlist_no,
-                registration.seat_no,
-                registration.payment_status.value,
-                registration.payment_ref,
-                registration.qr_nonce,
-                to_iso(registration.created_at),
-                to_iso(registration.updated_at),
-                registration.version,
-            ),
-        )
+        try:
+            self._conn.execute(
+                """
+                INSERT INTO registration
+                  (id, event_id, session_id, ticket_type_id, participant_id,
+                   purchaser_id, status, waitlist_no, seat_no, payment_status,
+                   payment_ref, qr_nonce, created_at, updated_at, version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(registration.id),
+                    str(registration.event_id),
+                    str(registration.session_id),
+                    str(registration.ticket_type_id),
+                    str(registration.participant_id),
+                    str(registration.purchaser_id),
+                    registration.status.value,
+                    registration.waitlist_no,
+                    registration.seat_no,
+                    registration.payment_status.value,
+                    registration.payment_ref,
+                    registration.qr_nonce,
+                    to_iso(registration.created_at),
+                    to_iso(registration.updated_at),
+                    registration.version,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("已有有效报名或报名数据冲突") from exc
 
     def save(self, registration: Registration) -> None:
         cursor = self._conn.execute(

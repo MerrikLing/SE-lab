@@ -6,7 +6,7 @@ import json
 import sqlite3
 
 from ticketing.identity.domain import AuthSession, User
-from ticketing.shared.errors import ConcurrencyConflict
+from ticketing.shared.errors import ConcurrencyConflict, ConflictError
 from ticketing.shared.timeutil import from_iso, to_iso
 from ticketing.shared.types import Role, UserId
 
@@ -28,27 +28,30 @@ class SqliteUserRepository:
         return _to_user(row) if row else None
 
     def add_user(self, user: User) -> None:
-        self._conn.execute(
-            """
-            INSERT INTO app_user
-              (id, account, display_name, password_hash, phone, roles_json,
-               is_active, failed_login_count, locked_until, created_at, version)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                str(user.id),
-                user.account,
-                user.display_name,
-                user.password_hash,
-                user.phone,
-                _roles_json(user.roles),
-                int(user.is_active),
-                user.failed_login_count,
-                to_iso(user.locked_until) if user.locked_until else None,
-                to_iso(user.created_at),
-                user.version,
-            ),
-        )
+        try:
+            self._conn.execute(
+                """
+                INSERT INTO app_user
+                  (id, account, display_name, password_hash, phone, roles_json,
+                   is_active, failed_login_count, locked_until, created_at, version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(user.id),
+                    user.account,
+                    user.display_name,
+                    user.password_hash,
+                    user.phone,
+                    _roles_json(user.roles),
+                    int(user.is_active),
+                    user.failed_login_count,
+                    to_iso(user.locked_until) if user.locked_until else None,
+                    to_iso(user.created_at),
+                    user.version,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("账号已存在") from exc
 
     def save_user(self, user: User) -> None:
         cursor = self._conn.execute(

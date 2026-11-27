@@ -2,9 +2,10 @@ import unittest
 from datetime import timedelta
 
 from ticketing.identity.domain import BlacklistEntry
+from ticketing.registration.domain import Registration
 from ticketing.registration.dto import RegisterCommand, RegistrationOutcomeStatus
-from ticketing.shared.errors import PermissionDenied, ValidationError
-from ticketing.shared.types import RegistrationStatus
+from ticketing.shared.errors import ConflictError, PermissionDenied, ValidationError
+from ticketing.shared.types import RegistrationId, RegistrationStatus
 
 from tests.registration.base import RegistrationTestBase
 from tests.support import NOW
@@ -50,6 +51,23 @@ class RegistrationServiceTest(RegistrationTestBase):
         self.assertEqual(
             len(self.registrations.list_by_session(self.session.id)), 1
         )
+
+    def test_duplicate_active_registration_is_rejected_by_repository(self) -> None:
+        self.submit_registration()
+        duplicate = Registration.create_confirmed(
+            id=RegistrationId("duplicate"),
+            event_id=self.event.id,
+            session_id=self.session.id,
+            ticket_type_id=self.session.ticket_types[0].id,
+            participant_id=self.alice.id,
+            purchaser_id=self.alice.id,
+            seat_no=2,
+            qr_nonce="duplicate",
+            now=NOW,
+        )
+
+        with self.assertRaises(ConflictError):
+            self.registrations.add(duplicate)
 
     def test_more_than_three_beneficiaries_rejected(self) -> None:
         with self.assertRaises(ValidationError):

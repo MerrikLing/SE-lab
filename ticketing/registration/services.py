@@ -16,6 +16,7 @@ from ticketing.shared.audit import new_audit_entry
 from ticketing.shared.context import AccessContext, ActorContext
 from ticketing.shared.dto import DomainEvent, IdempotencyRecord, TicketToken
 from ticketing.shared.errors import (
+    ConflictError,
     IdempotencyConflict,
     NotFoundError,
     PermissionDenied,
@@ -422,7 +423,19 @@ class RegistrationService:
                 qr_nonce=nonce,
                 now=now,
             )
-        self._registrations.add(registration)
+        try:
+            self._registrations.add(registration)
+        except ConflictError:
+            existing = self._registrations.find_active(session.id, beneficiary)
+            if existing is not None:
+                return RegistrationOutcome(
+                    participant_id=beneficiary,
+                    status=RegistrationOutcomeStatus.ALREADY_REGISTERED,
+                    registration_id=existing.id,
+                    seat_no=existing.seat_no,
+                    waitlist_no=existing.waitlist_no,
+                )
+            raise
 
         if claim.granted:
             self._outbox.enqueue(
