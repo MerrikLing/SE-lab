@@ -11,6 +11,11 @@ from ticketing.shared.types import EventId, EventSessionId, UserId
 from .domain import Evaluation, Favorite, Report
 
 
+class EventRef(Protocol):
+    id: EventId
+    title: str
+
+
 class EngagementRepository(Protocol):
     def add_evaluation(self, evaluation: Evaluation) -> None: ...
     def get_evaluation(

@@ -6,7 +6,6 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from ticketing.catalog.domain import Event
 from ticketing.catalog.ports import EventRepository, EventSessionRepository
 from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.registration.ports import RegistrationRepository
@@ -30,7 +29,7 @@ from ticketing.shared.types import (
 )
 
 from .domain import Evaluation, Favorite, Report
-from .ports import EngagementRepository, EventUnlistPort
+from .ports import EngagementRepository, EventRef, EventUnlistPort
 
 
 class SocialService:
@@ -222,7 +221,7 @@ class SocialService:
         if not actor.has_role(Role.PARTICIPANT):
             raise PermissionDenied("只有参与者可以使用收藏")
 
-    def _require_event(self, event_id: EventId) -> Event:
+    def _require_event(self, event_id: EventId) -> EventRef:
         event = self._events.get(event_id)
         if event is None:
             raise NotFoundError("活动不存在")
@@ -230,7 +229,7 @@ class SocialService:
 
 
 def _report_resolved_event(
-    event: Event, report: Report, now: datetime
+    event: EventRef, report: Report, now: datetime
 ) -> DomainEvent:
     return DomainEvent(
         event_type="ReportResolved",

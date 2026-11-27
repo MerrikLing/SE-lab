@@ -1,16 +1,52 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Collection, Protocol, Sequence
 
 from ticketing.shared.types import (
     EventId,
     EventSessionId,
+    EventStatus,
     RegistrationId,
     RegistrationStatus,
+    TicketTypeId,
     UserId,
+    Visibility,
 )
 
 from .domain import Registration
+
+
+class EventBooking(Protocol):
+    id: EventId
+    organizer_id: UserId
+    title: str
+    status: EventStatus
+    visibility: Visibility
+    sale_start_at: datetime
+    registration_deadline: datetime
+
+    def assert_registrable(self, now: datetime) -> None: ...
+
+
+class TicketBooking(Protocol):
+    id: TicketTypeId
+    name: str
+    quota: int
+    sold_count: int
+
+
+class SessionBooking(Protocol):
+    id: EventSessionId
+    event_id: EventId
+    start_at: datetime
+    settled_at: datetime | None
+
+    def assert_accepting(self, now: datetime) -> None: ...
+
+    def find_ticket_type(
+        self, ticket_type_id: TicketTypeId
+    ) -> TicketBooking | None: ...
 
 
 class RegistrationRepository(Protocol):

@@ -8,7 +8,6 @@ import secrets
 import uuid
 from datetime import datetime
 
-from ticketing.catalog.domain import Event, EventSession, TicketType
 from ticketing.catalog.ports import EventRepository, EventSessionRepository, SeatInventoryPort
 from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.identity.ports import AccessRepository, UserRepository
@@ -52,7 +51,12 @@ from .dto import (
     RegistrationOutcomeStatus,
 )
 from .policies import BeneficiaryPolicy
-from .ports import RegistrationRepository
+from .ports import (
+    EventBooking,
+    RegistrationRepository,
+    SessionBooking,
+    TicketBooking,
+)
 
 _SCOPE = "register"
 
@@ -315,8 +319,8 @@ class RegistrationService:
 
     def _promote_next(
         self,
-        event: Event,
-        session: EventSession,
+        event: EventBooking,
+        session: SessionBooking,
         canceled: Registration,
         actor: ActorContext,
         now: datetime,
@@ -378,8 +382,8 @@ class RegistrationService:
 
     def _authorize(
         self,
-        event: Event,
-        session: EventSession,
+        event: EventBooking,
+        session: SessionBooking,
         actor: ActorContext,
         beneficiaries: tuple[UserId, ...],
     ) -> None:
@@ -405,9 +409,9 @@ class RegistrationService:
 
     def _register_one(
         self,
-        event: Event,
-        session: EventSession,
-        ticket: TicketType,
+        event: EventBooking,
+        session: SessionBooking,
+        ticket: TicketBooking,
         beneficiary: UserId,
         actor: ActorContext,
         now: datetime,
@@ -504,8 +508,8 @@ def _request_hash(cmd: RegisterCommand) -> str:
 
 
 def _cancelled_event(
-    event: Event,
-    session: EventSession,
+    event: EventBooking,
+    session: SessionBooking,
     registration: Registration,
     now: datetime,
 ) -> DomainEvent:
@@ -523,8 +527,8 @@ def _cancelled_event(
 
 
 def _promoted_event(
-    event: Event,
-    session: EventSession,
+    event: EventBooking,
+    session: SessionBooking,
     registration: Registration,
     ticket_name: str,
     now: datetime,
@@ -549,9 +553,9 @@ def _promoted_event(
 
 
 def _confirmed_event(
-    event: Event,
-    session: EventSession,
-    ticket: TicketType,
+    event: EventBooking,
+    session: SessionBooking,
+    ticket: TicketBooking,
     registration: Registration,
     now: datetime,
 ) -> DomainEvent:
