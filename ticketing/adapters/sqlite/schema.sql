@@ -240,4 +240,18 @@ CREATE TABLE IF NOT EXISTS notification_message (
 CREATE INDEX IF NOT EXISTS idx_notification_user
   ON notification_message(user_id, created_at);
 
+CREATE TABLE IF NOT EXISTS export_request (
+  id           TEXT PRIMARY KEY,
+  event_id     TEXT NOT NULL REFERENCES event(id),
+  requester_id TEXT NOT NULL REFERENCES app_user(id),
+  purpose      TEXT NOT NULL,
+  scope        TEXT NOT NULL,
+  status       TEXT NOT NULL,
+  approved_by  TEXT REFERENCES app_user(id),
+  created_at   TEXT NOT NULL,
+  decided_at   TEXT,
+  CHECK (scope IN ('masked','full')),
+  CHECK (status IN ('pending','approved','rejected'))
+);
+
 PRAGMA user_version = 1;
