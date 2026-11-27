@@ -6,7 +6,26 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from ticketing.shared.types import EventId, EventStatus, Visibility
+
 from .domain import Event
+
+
+@dataclass(frozen=True, slots=True)
+class OwnedEventView:
+    event_id: EventId
+    title: str
+    category: str
+    location: str
+    status: EventStatus
+    visibility: Visibility
+    start_at: datetime | None
+    end_at: datetime | None
+    sale_start_at: datetime
+    registration_deadline: datetime
+    min_price: Decimal | None
+    revision: int
+    session_count: int
 
 
 @dataclass(frozen=True, slots=True)

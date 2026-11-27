@@ -26,7 +26,7 @@ from ticketing.shared.types import (
 )
 
 from .domain import BlacklistEntry, OrganizerApplication, User
-from .dto import LoginCommand, LoginResult, RegisterUserCommand
+from .dto import LoginCommand, LoginResult, RegisterUserCommand, UserSummary
 from .policies import (
     AccessPolicy,
     LoginThrottlePolicy,
@@ -157,6 +157,31 @@ class AuthService:
 
     def logout(self, token: str) -> None:
         self._tokens.revoke(token)
+
+    def find_user_id(self, account: str) -> UserId | None:
+        text = account.strip()
+        user = self._users.find_user_by_account(text) or self._users.get_user(
+            UserId(text)
+        )
+        return user.id if user else None
+
+    def profile(self, actor: ActorContext) -> UserSummary:
+        user = self._users.get_user(actor.user_id)
+        if user is None:
+            raise NotFoundError("用户不存在")
+        return UserSummary.from_user(user)
+
+    def user_summary(self, user_id: UserId) -> UserSummary | None:
+        user = self._users.get_user(user_id)
+        return UserSummary.from_user(user) if user else None
+
+    def list_inspectors(self, actor: ActorContext) -> list[UserSummary]:
+        if not actor.has_role(Role.ORGANIZER):
+            raise PermissionDenied("只有组织者可以查看检票员列表")
+        return [
+            UserSummary.from_user(user)
+            for user in self._users.list_by_role(Role.INSPECTOR)
+        ]
 
     def apply_organizer(
         self, actor: ActorContext, reason: str, now: datetime

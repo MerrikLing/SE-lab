@@ -49,6 +49,7 @@ from .dto import (
     RegisterResult,
     RegistrationOutcome,
     RegistrationOutcomeStatus,
+    RegistrationView,
 )
 from .policies import BeneficiaryPolicy
 from .ports import (
@@ -250,6 +251,39 @@ class RegistrationService:
         return sorted(
             records.values(), key=lambda record: record.created_at, reverse=True
         )
+
+    def list_my_views(self, actor: ActorContext) -> list[RegistrationView]:
+        views: list[RegistrationView] = []
+        for record in self.list_my(actor):
+            event = self._events.get(record.event_id)
+            session = self._sessions.get(record.session_id)
+            ticket = (
+                session.find_ticket_type(record.ticket_type_id)
+                if session is not None
+                else None
+            )
+            views.append(
+                RegistrationView(
+                    registration_id=record.id,
+                    event_id=record.event_id,
+                    event_title=event.title if event else "",
+                    session_id=record.session_id,
+                    session_start_at=session.start_at if session else None,
+                    session_location=session.location if session else "",
+                    ticket_type=ticket.name if ticket else "",
+                    status=record.status,
+                    waitlist_no=record.waitlist_no,
+                    seat_no=record.seat_no,
+                    payment_status=record.payment_status,
+                    created_at=record.created_at,
+                    checked_in_at=(
+                        record.check_in.checked_in_at
+                        if record.check_in
+                        else None
+                    ),
+                )
+            )
+        return views
 
     def promote_available(self, session_id: EventSessionId, now: datetime) -> int:
         session = self._sessions.get(session_id)

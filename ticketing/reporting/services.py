@@ -127,6 +127,14 @@ class ReportingService:
             replace(row, phone=self._masker.mask(row.phone)) for row in rows
         ]
 
+    def roster_for_session(
+        self, session_id: EventSessionId, actor: ActorContext
+    ) -> list[RosterRow]:
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise NotFoundError("场次不存在")
+        return self.roster(session.event_id, session.id, actor)
+
     def request_full_export(
         self, event_id: EventId, purpose: str, actor: ActorContext, now: datetime
     ) -> ExportRequest:

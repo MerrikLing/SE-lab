@@ -18,6 +18,7 @@ from ticketing.shared.dto import (
     EventSearchCriteria,
     Page,
     PageRequest,
+    PendingEventView,
 )
 from ticketing.shared.errors import (
     ConcurrencyConflict,
@@ -46,6 +47,7 @@ from .domain import Event, EventSession, EventSnapshot, TicketType
 from .dto import (
     CancelEventResult,
     CreateEventCommand,
+    OwnedEventView,
     SessionDraft,
     TicketTypeDraft,
     UpdateSessionCommand,
@@ -228,18 +230,55 @@ class EventReviewService:
         events: EventRepository,
         audit: AuditPort,
         outbox: OutboxPort,
+        users: UserRepository | None = None,
+        sessions: EventSessionRepository | None = None,
         access_policy: AccessPolicy | None = None,
     ) -> None:
         self._events = events
         self._audit = audit
         self._outbox = outbox
+        self._users = users
+        self._sessions = sessions
         self._access = access_policy or AccessPolicy(default_access_rules())
 
     def list_pending(
         self, actor: ActorContext, page: PageRequest
-    ) -> Page[Event]:
+    ) -> Page[PendingEventView]:
         self._access.require(AccessContext(actor=actor), Action.EVENT_REVIEW)
-        return self._events.list_by_status(EventStatus.PENDING_REVIEW, page)
+        events = self._events.list_by_status(EventStatus.PENDING_REVIEW, page)
+        views: list[PendingEventView] = []
+        for event in events.items:
+            organizer = (
+                self._users.get_user(event.organizer_id)
+                if self._users is not None
+                else None
+            )
+            session_count = (
+                self._sessions.count_by_event(event.id)
+                if self._sessions is not None
+                else 0
+            )
+            views.append(
+                PendingEventView(
+                    event_id=event.id,
+                    title=event.title,
+                    organizer_name=organizer.display_name if organizer else "",
+                    submitted_at=event.updated_at,
+                    revision=event.revision,
+                    location=event.location,
+                    start_at=event.start_at,
+                    end_at=event.end_at,
+                    min_price=event.min_price,
+                    status=event.status,
+                    session_count=session_count,
+                )
+            )
+        return Page(
+            items=views,
+            total=events.total,
+            page=events.page,
+            size=events.size,
+        )
 
     def approve(
         self, event_id: EventId, comment: str | None, actor: ActorContext, now: datetime
@@ -428,13 +467,49 @@ class EventLifecycleService:
 
 class EventQueryService:
     def __init__(
-        self, *, events: EventRepository, search: EventSearchReadPort
+        self,
+        *,
+        events: EventRepository,
+        search: EventSearchReadPort,
+        sessions: EventSessionRepository | None = None,
     ) -> None:
         self._events = events
         self._search = search
+        self._sessions = sessions
+
+    def list_owned(self, actor: ActorContext) -> list[OwnedEventView]:
+        views: list[OwnedEventView] = []
+        for event in self._events.list_by_organizer(actor.user_id):
+            session_count = (
+                self._sessions.count_by_event(event.id)
+                if self._sessions is not None
+                else 0
+            )
+            views.append(
+                OwnedEventView(
+                    event_id=event.id,
+                    title=event.title,
+                    category=event.category,
+                    location=event.location,
+                    status=event.status,
+                    visibility=event.visibility,
+                    start_at=event.start_at,
+                    end_at=event.end_at,
+                    sale_start_at=event.sale_start_at,
+                    registration_deadline=event.registration_deadline,
+                    min_price=event.min_price,
+                    revision=event.revision,
+                    session_count=session_count,
+                )
+            )
+        return views
 
     def search(self, criteria: EventSearchCriteria) -> Page[EventCardView]:
         return self._search.search(criteria)
+
+    def event_title(self, event_id: EventId) -> str | None:
+        event = self._events.get(event_id)
+        return event.title if event else None
 
     def get_detail(
         self, event_id: EventId, viewer: ActorContext | None

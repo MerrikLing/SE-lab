@@ -280,6 +280,8 @@ class Scope:
             events=self.events,
             audit=self.audit,
             outbox=self.outbox_repo,
+            users=self.users,
+            sessions=self.sessions,
             access_policy=app.access_policy,
         )
         self.lifecycle = EventLifecycleService(
@@ -292,7 +294,9 @@ class Scope:
             access_policy=app.access_policy,
         )
         self.query = EventQueryService(
-            events=self.events, search=self.event_search
+            events=self.events,
+            search=self.event_search,
+            sessions=self.sessions,
         )
         self.checkin = CheckInService(
             registrations=self.registrations,
@@ -300,6 +304,9 @@ class Scope:
             access=self.access,
             codec=app.qr,
             audit=self.audit,
+            read=self.operations_read,
+            events=self.events,
+            reporting_read=self.reporting_read,
             access_policy=app.access_policy,
         )
         self.social = SocialService(

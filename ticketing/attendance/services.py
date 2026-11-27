@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Callable
 
-from ticketing.catalog.ports import EventSessionRepository
+from ticketing.catalog.ports import EventRepository, EventSessionRepository
 from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.identity.ports import AccessRepository
 from ticketing.registration.policies import CheckInWindowPolicy
@@ -19,7 +19,12 @@ from ticketing.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from ticketing.shared.ports import AuditPort, OperationsReadPort, QrCodec
+from ticketing.shared.ports import (
+    AuditPort,
+    OperationsReadPort,
+    QrCodec,
+    ReportingReadPort,
+)
 from ticketing.shared.types import (
     Action,
     CancelReason,
@@ -30,7 +35,7 @@ from ticketing.shared.types import (
     RegistrationStatus,
 )
 
-from .dto import CheckInOutcome, CheckInResult
+from .dto import CheckInOutcome, CheckInResult, SessionCardView
 from .ports import AttendanceScope
 
 
@@ -43,6 +48,9 @@ class CheckInService:
         access: AccessRepository,
         codec: QrCodec,
         audit: AuditPort,
+        read: OperationsReadPort | None = None,
+        events: EventRepository | None = None,
+        reporting_read: ReportingReadPort | None = None,
         access_policy: AccessPolicy | None = None,
         window: CheckInWindowPolicy | None = None,
     ) -> None:
@@ -51,8 +59,44 @@ class CheckInService:
         self._access = access
         self._codec = codec
         self._audit = audit
+        self._read = read
+        self._events = events
+        self._reporting_read = reporting_read
         self._access_policy = access_policy or AccessPolicy(default_access_rules())
         self._window = window or CheckInWindowPolicy()
+
+    def list_assigned_sessions(
+        self, actor: ActorContext
+    ) -> list[SessionCardView]:
+        if self._read is None or self._events is None:
+            return []
+        views: list[SessionCardView] = []
+        for session_id in self._read.assigned_sessions(actor.user_id):
+            session = self._sessions.get(session_id)
+            if session is None:
+                continue
+            event = self._events.get(session.event_id)
+            stats = (
+                self._reporting_read.session_stats(session_id)
+                if self._reporting_read is not None
+                else None
+            )
+            views.append(
+                SessionCardView(
+                    session_id=session.id,
+                    event_id=session.event_id,
+                    event_title=event.title if event else "",
+                    start_at=session.start_at,
+                    end_at=session.end_at,
+                    location=session.location,
+                    capacity=session.capacity,
+                    booked=session.booked_count,
+                    remaining=session.capacity - session.booked_count,
+                    settled_at=session.settled_at,
+                    stats=stats,
+                )
+            )
+        return views
 
     def scan(
         self,

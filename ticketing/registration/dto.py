@@ -11,7 +11,9 @@ from ticketing.shared.types import (
     CancelOutcome,
     EventId,
     EventSessionId,
+    PaymentStatus,
     RegistrationId,
+    RegistrationStatus,
     TicketTypeId,
     UserId,
 )
@@ -97,3 +99,20 @@ class CancelResult:
     outcome: CancelOutcome
     promoted_registration_id: RegistrationId | None = None
     promoted_seat_no: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RegistrationView:
+    registration_id: RegistrationId
+    event_id: EventId
+    event_title: str
+    session_id: EventSessionId
+    session_start_at: datetime | None
+    session_location: str
+    ticket_type: str
+    status: RegistrationStatus
+    waitlist_no: int | None
+    seat_no: int | None
+    payment_status: PaymentStatus
+    created_at: datetime
+    checked_in_at: datetime | None

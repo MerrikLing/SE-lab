@@ -10,6 +10,7 @@ from typing import Generic, Mapping, Sequence, TypeVar
 from .types import (
     EventId,
     EventSessionId,
+    EventStatus,
     IdempotencyStatus,
     RegistrationId,
     RegistrationStatus,
@@ -112,6 +113,12 @@ class PendingEventView:
     organizer_name: str
     submitted_at: datetime
     revision: int
+    location: str
+    start_at: datetime | None
+    end_at: datetime | None
+    min_price: Decimal | None
+    status: EventStatus
+    session_count: int
 
 
 @dataclass(frozen=True, slots=True)

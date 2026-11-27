@@ -13,10 +13,10 @@ from ticketing.catalog.dto import (
     UpdateSessionCommand,
     UpdateTicketTypeCommand,
 )
-from ticketing.identity.dto import LoginCommand, RegisterUserCommand
+from ticketing.identity.dto import LoginCommand, RegisterUserCommand, UserSummary
 from ticketing.registration.dto import RegisterCommand
 from ticketing.shared.dto import AuditFilter, EventSearchCriteria, PageRequest, SortSpec
-from ticketing.shared.errors import NotFoundError, PermissionDenied, ValidationError
+from ticketing.shared.errors import ValidationError
 from ticketing.shared.types import (
     EventId,
     EventSessionId,
@@ -30,16 +30,6 @@ from ticketing.shared.types import (
 from ticketing.web.request import Request
 from ticketing.web.serialization import jsonable
 from ticketing.web.router import Router
-
-
-def _user_payload(user) -> dict:
-    return {
-        "user_id": str(user.id),
-        "account": user.account,
-        "display_name": user.display_name,
-        "phone": user.phone,
-        "roles": sorted(role.value for role in user.roles),
-    }
 
 
 def _actions(req: Request) -> list[str]:
@@ -113,35 +103,6 @@ def _criteria(req: Request) -> EventSearchCriteria:
     )
 
 
-def _registration_view(scope, registration) -> dict:
-    event = scope.events.get(registration.event_id)
-    session = scope.sessions.get(registration.session_id)
-    ticket = (
-        session.find_ticket_type(registration.ticket_type_id)
-        if session is not None
-        else None
-    )
-    return {
-        "registration_id": str(registration.id),
-        "event_id": str(registration.event_id),
-        "event_title": event.title if event else "",
-        "session_id": str(registration.session_id),
-        "session_start_at": session.start_at if session else None,
-        "session_location": session.location if session else "",
-        "ticket_type": ticket.name if ticket else "",
-        "status": registration.status,
-        "waitlist_no": registration.waitlist_no,
-        "seat_no": registration.seat_no,
-        "payment_status": registration.payment_status,
-        "created_at": registration.created_at,
-        "checked_in_at": (
-            registration.check_in.checked_in_at
-            if registration.check_in
-            else None
-        ),
-    }
-
-
 def login(req: Request):
     result = req.scope.auth.login(
         LoginCommand(
@@ -153,7 +114,7 @@ def login(req: Request):
     )
     return 200, {
         "token": result.token,
-        "user": _user_payload(result.user),
+        "user": UserSummary.from_user(result.user),
         "roles": sorted(role.value for role in result.user.roles),
         "actions": sorted(
             action.value
@@ -172,15 +133,15 @@ def register(req: Request):
             now=req.now(),
         )
     )
-    return 201, {"user": _user_payload(user)}
+    return 201, {"user": UserSummary.from_user(user)}
 
 
 def me(req: Request):
     actor = req.require_actor()
-    user = req.scope.users.get_user(actor.user_id)
-    if user is None:
-        raise NotFoundError("用户不存在")
-    return 200, {"user": _user_payload(user), "actions": _actions(req)}
+    return 200, {
+        "user": req.scope.auth.profile(actor),
+        "actions": _actions(req),
+    }
 
 
 def logout(req: Request):
@@ -262,14 +223,11 @@ def my_reports(req: Request):
 
 
 def _resolve_user(scope, value) -> UserId:
-
     text = str(value).strip()
-    user = scope.users.find_user_by_account(text) or scope.users.get_user(
-        UserId(text)
-    )
-    if user is None:
-        raise ValidationError(f"被代报人不存在：{text}")
-    return user.id
+    user_id = scope.auth.find_user_id(text)
+    if user_id is None:
+        raise ValidationError(f"用户不存在：{text}")
+    return user_id
 
 
 def register_for_event(req: Request):
@@ -298,9 +256,7 @@ def register_for_event(req: Request):
 
 
 def my_registrations(req: Request):
-    actor = req.require_actor()
-    records = req.scope.registration.list_my(actor)
-    return 200, [_registration_view(req.scope, record) for record in records]
+    return 200, req.scope.registration.list_my_views(req.require_actor())
 
 
 def cancel_registration(req: Request, registration_id: str):
@@ -471,7 +427,7 @@ def _page_payload(page, mapper) -> dict:
 
 
 def _application_view(scope, application) -> dict:
-    applicant = scope.users.get_user(application.applicant_id)
+    applicant = scope.auth.user_summary(application.applicant_id)
     return {
         "application_id": application.id,
         "applicant_id": str(application.applicant_id),
@@ -486,12 +442,11 @@ def _application_view(scope, application) -> dict:
 
 
 def _report_view(scope, item) -> dict:
-    event = scope.events.get(item.event_id)
-    reporter = scope.users.get_user(item.reporter_id)
+    reporter = scope.auth.user_summary(item.reporter_id)
     return {
         "report_id": item.id,
         "event_id": str(item.event_id),
-        "event_title": event.title if event else "",
+        "event_title": scope.query.event_title(item.event_id) or "",
         "reporter": reporter.account if reporter else "",
         "reason": item.reason,
         "status": item.status,
@@ -502,11 +457,10 @@ def _report_view(scope, item) -> dict:
 
 
 def _export_request_view(scope, item) -> dict:
-    event = scope.events.get(item.event_id)
     return {
         "request_id": item.id,
         "event_id": str(item.event_id),
-        "event_title": event.title if event else "",
+        "event_title": scope.query.event_title(item.event_id) or "",
         "purpose": item.purpose,
         "scope": item.scope,
         "status": item.status,
@@ -516,18 +470,7 @@ def _export_request_view(scope, item) -> dict:
 
 
 def organizer_events(req: Request):
-    actor = req.require_actor()
-    organizer = req.scope.users.get_user(actor.user_id)
-    name = organizer.display_name if organizer else actor.user_id
-    events = req.scope.events.list_by_organizer(actor.user_id)
-    return 200, [
-        _event_view(
-            event,
-            name,
-            req.scope.sessions.count_by_event(event.id),
-        )
-        for event in events
-    ]
+    return 200, req.scope.query.list_owned(req.require_actor())
 
 
 def create_event(req: Request):
@@ -663,11 +606,7 @@ def revoke_inspector(req: Request, session_id: str):
 
 
 def list_inspectors(req: Request):
-    actor = req.require_actor()
-    if not actor.has_role(Role.ORGANIZER):
-        raise PermissionDenied("只有组织者可以查看检票员列表")
-    users = req.scope.users.list_by_role(Role.INSPECTOR)
-    return 200, [_user_payload(user) for user in users]
+    return 200, req.scope.auth.list_inspectors(req.require_actor())
 
 
 def blacklist_participant(req: Request, account: str):
@@ -697,11 +636,8 @@ def event_roster(req: Request, event_id: str):
 
 
 def session_roster(req: Request, session_id: str):
-    session = req.scope.sessions.get(EventSessionId(session_id))
-    if session is None:
-        raise NotFoundError("场次不存在")
-    return 200, req.scope.reporting.roster(
-        session.event_id, session.id, req.require_actor()
+    return 200, req.scope.reporting.roster_for_session(
+        EventSessionId(session_id), req.require_actor()
     )
 
 
@@ -743,17 +679,9 @@ def request_full_export(req: Request, event_id: str):
 
 
 def pending_events(req: Request):
-    page = req.scope.review.list_pending(req.require_actor(), _page(req))
-
-    def view(event):
-        organizer = req.scope.users.get_user(event.organizer_id)
-        return _event_view(
-            event,
-            organizer.display_name if organizer else "",
-            req.scope.sessions.count_by_event(event.id),
-        )
-
-    return 200, _page_payload(page, view)
+    return 200, req.scope.review.list_pending(
+        req.require_actor(), _page(req)
+    )
 
 
 def review_event(req: Request, event_id: str):
@@ -874,15 +802,16 @@ def change_role(req: Request, account: str):
         req.require_actor(),
         req.now(),
     )
-    return 200, _user_payload(target)
+    return 200, UserSummary.from_user(target)
 
 
 def audit_query(req: Request):
     actor_account = req.q("actor")
     actor_id = None
     if actor_account:
-        user = req.scope.users.find_user_by_account(actor_account)
-        actor_id = user.id if user else UserId(actor_account)
+        actor_id = req.scope.auth.find_user_id(actor_account) or UserId(
+            actor_account
+        )
     page = req.scope.audit.query(
         AuditFilter(
             from_at=_dt(req.q("from_at")),
@@ -909,19 +838,9 @@ def platform_stats(req: Request):
 
 
 def inspector_sessions(req: Request):
-    actor = req.require_actor()
-    views = []
-    for session_id in req.scope.operations_read.assigned_sessions(actor.user_id):
-        session = req.scope.sessions.get(session_id)
-        if session is None:
-            continue
-        event = req.scope.events.get(session.event_id)
-        stats = req.scope.reporting_read.session_stats(session_id)
-        view = _session_view(session)
-        view["event_title"] = event.title if event else ""
-        view["stats"] = stats
-        views.append(view)
-    return 200, views
+    return 200, req.scope.checkin.list_assigned_sessions(
+        req.require_actor()
+    )
 
 
 def scan(req: Request):
