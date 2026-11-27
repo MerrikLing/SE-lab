@@ -322,5 +322,6 @@ class Scope:
             export_requests=self.export_requests,
             exporter=app.exporter,
             audit=self.audit,
+            access=self.access,
             access_policy=app.access_policy,
         )

@@ -121,6 +121,21 @@ a.link:hover { text-decoration: underline; }
 .notice { border: 1px solid var(--orange); color: var(--orange); padding: 9px 11px; font-size: 11px; line-height: 1.5; }
 .notice.ok { border-color: #12753A; color: #12753A; }
 
+/* 深色（检票页/夜间现场） */
+body.dark .panel, body.dark .record, body.dark .session-card, body.dark .stat-tile,
+body.dark .auth-card, body.dark .empty, body.dark .toast { background: #191919; border-color: #3A3A3A; }
+body.dark .panel h2, body.dark .record h3, body.dark .session-card h3 { color: var(--paper); }
+body.dark .input, body.dark textarea, body.dark select {
+  background: #101010; border-color: #3A3A3A; color: var(--paper);
+}
+body.dark .table td, body.dark .table th { border-color: #2A2A2A; }
+body.dark .message-item { border-color: #2A2A2A; }
+body.dark .status.ok { color: var(--mint); }
+body.dark .status.muted { color: #8E897D; }
+body.dark .codebox { background: #0F0F0F; border-color: #4A4A4A; color: var(--mint); }
+body.dark .toast { color: var(--paper); box-shadow: 4px 4px 0 #3A3A3A; }
+body.dark .notice { background: #171717; }
+
 /* 响应式 */
 @media (max-width: 1100px) {
   .cards { grid-template-columns: 1fr; }

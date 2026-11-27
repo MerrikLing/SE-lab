@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>扫码验票 · 场次</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="dark">
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="content">
+      <div class="topbar">
+        <div class="crumb"><b>GATE</b> / 闸口</div>
+        <div class="top-actions"><span class="pill"><span class="live-dot"></span>夜间现场</span></div>
+      </div>
+
+      <section class="page-head compact">
+        <div>
+          <div class="eyebrow">INSPECTOR / GATE</div>
+          <h1 class="display">扫码，放行。</h1>
+          <p class="lede">验签在查库之前完成。伪造、篡改、非本场次二维码直接拒绝；重复扫码返回已签到。</p>
+        </div>
+      </section>
+
+      <div class="detail-grid" style="margin-top:18px">
+        <div>
+          <section class="panel" style="margin-bottom:16px">
+            <h2>我的场次</h2>
+            <div id="sessions"></div>
+          </section>
+
+          <section class="panel">
+            <h2>场次名单</h2>
+            <div class="field"><label>场次</label><select class="input" id="roster-session"></select></div>
+            <div class="form-actions"><button class="btn btn-sm" type="button" id="load-roster">加载名单</button></div>
+            <div id="roster" style="margin-top:10px"></div>
+          </section>
+        </div>
+
+        <aside>
+          <section class="panel" style="margin-bottom:16px">
+            <h2>扫码验票</h2>
+            <form id="scan-form" class="stack">
+              <div class="field"><label>场次</label><select class="input" id="scan-session" name="session_id"></select></div>
+              <div class="field"><label>二维码内容</label><textarea class="input" name="code" rows="4" placeholder="粘贴或扫码输入的票证内容" required></textarea></div>
+              <button class="btn btn-primary btn-block" type="submit">验证并签到</button>
+            </form>
+            <div id="scan-result" class="notice hidden" style="margin-top:10px"></div>
+          </section>
+
+          <section class="panel">
+            <h2>补签</h2>
+            <p class="muted" style="font-size:10px;line-height:1.5">仅场次结束后 2 小时内、状态为已缺席的报名可补签，必须填写原因。</p>
+            <form id="makeup-form" class="stack">
+              <div class="field"><label>报名编号</label><input class="input" name="registration_id" placeholder="registration_id" required></div>
+              <div class="field"><label>原因</label><input class="input" name="reason" placeholder="迟到 / 设备故障" required></div>
+              <button class="btn btn-sm btn-accent" type="submit">提交补签</button>
+            </form>
+            <div id="makeup-result" class="notice hidden" style="margin-top:10px"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script src="inspector.js"></script>
+</body>
+</html>

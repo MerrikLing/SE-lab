@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>活动管理 · 场次</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="content">
+      <div class="topbar">
+        <div class="crumb"><b>ORGANIZER</b> / 活动管理</div>
+        <div class="top-actions"><button class="btn btn-sm btn-primary" id="toggle-create" type="button">新建活动</button></div>
+      </div>
+
+      <section class="page-head compact">
+        <div>
+          <div class="eyebrow">ORGANIZER / STUDIO</div>
+          <h1 class="display">把活动做成一张票。</h1>
+          <p class="lede">草稿、场次、票种、审核、检票员分配与名单都在这里。结构性修改会让已发布活动回到待审核。</p>
+        </div>
+      </section>
+
+      <section class="panel hidden" id="create-panel" style="margin-top:16px">
+        <h2>新建活动草稿</h2>
+        <form id="create-form" class="stack">
+          <div class="form-row three">
+            <div class="field"><label>名称</label><input class="input" name="title" required></div>
+            <div class="field"><label>类型</label><input class="input" name="category" placeholder="音乐 / 讲座" required></div>
+            <div class="field"><label>地点</label><input class="input" name="location" required></div>
+          </div>
+          <div class="field"><label>简介</label><textarea class="input" name="description" rows="2"></textarea></div>
+          <div class="form-row">
+            <div class="field"><label>开售时间</label><input class="input" type="datetime-local" name="sale_start_at" required></div>
+            <div class="field"><label>报名截止</label><input class="input" type="datetime-local" name="registration_deadline" required></div>
+          </div>
+          <div class="section-head" style="margin:6px 0 0"><h2 style="font-size:18px">首个场次</h2></div>
+          <div class="form-row">
+            <div class="field"><label>场次开始</label><input class="input" type="datetime-local" name="session_start_at" required></div>
+            <div class="field"><label>场次结束</label><input class="input" type="datetime-local" name="session_end_at" required></div>
+          </div>
+          <div class="form-row three">
+            <div class="field"><label>场次地点</label><input class="input" name="session_location" placeholder="同活动地点"></div>
+            <div class="field"><label>容量</label><input class="input" type="number" min="0" name="capacity" value="50" required></div>
+            <div class="field"><label>票种</label><input class="input" name="ticket_name" value="普通票" required></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>票价</label><input class="input" name="price" value="10.00" required></div>
+            <div class="field"><label>票种名额</label><input class="input" type="number" min="0" name="quota" value="50" required></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">保存草稿</button></div>
+        </form>
+      </section>
+
+      <div class="section-head"><h2>我的活动</h2><span class="mono muted" id="event-count" style="font-size:9px">—</span></div>
+      <div id="events" class="record-list"></div>
+      <div id="events-empty" class="empty hidden">还没有活动。点击“新建活动”开始。</div>
+
+      <section id="editor" class="hidden">
+        <div class="section-head"><h2 id="editor-title">编辑活动</h2><span class="mono muted" id="editor-status" style="font-size:9px"></span></div>
+        <div class="detail-grid">
+          <div>
+            <section class="panel" style="margin-bottom:16px">
+              <h2>基本信息</h2>
+              <form id="event-form" class="stack">
+                <div class="form-row"><div class="field"><label>名称</label><input class="input" name="title"></div><div class="field"><label>地点</label><input class="input" name="location"></div></div>
+                <div class="field"><label>简介</label><textarea class="input" name="description" rows="2"></textarea></div>
+                <div class="form-row"><div class="field"><label>开售时间</label><input class="input" type="datetime-local" name="sale_start_at"></div><div class="field"><label>报名截止</label><input class="input" type="datetime-local" name="registration_deadline"></div></div>
+                <div class="form-actions"><button class="btn btn-sm btn-primary" type="submit">保存修改</button><button class="btn btn-sm" type="button" id="submit-event">提交审核</button></div>
+              </form>
+            </section>
+
+            <section class="panel" style="margin-bottom:16px">
+              <h2>场次与票种</h2>
+              <div id="sessions"></div>
+            </section>
+
+            <section class="panel" style="margin-bottom:16px">
+              <h2>追加场次</h2>
+              <form id="add-session-form" class="stack">
+                <div class="form-row"><div class="field"><label>开始</label><input class="input" type="datetime-local" name="start_at" required></div><div class="field"><label>结束</label><input class="input" type="datetime-local" name="end_at" required></div></div>
+                <div class="form-row three"><div class="field"><label>地点</label><input class="input" name="location"></div><div class="field"><label>容量</label><input class="input" type="number" min="0" name="capacity" value="50" required></div><div class="field"><label>票种</label><input class="input" name="ticket_name" value="普通票" required></div></div>
+                <div class="form-row"><div class="field"><label>票价</label><input class="input" name="price" value="10.00" required></div><div class="field"><label>票种名额</label><input class="input" type="number" min="0" name="quota" value="50" required></div></div>
+                <div class="form-actions"><button class="btn btn-sm btn-accent" type="submit">添加场次</button></div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <h2>追加票种</h2>
+              <form id="add-ticket-form" class="stack">
+                <div class="field"><label>场次</label><select class="input" id="ticket-session" name="session_id"></select></div>
+                <div class="form-row three"><div class="field"><label>票种名</label><input class="input" name="name" value="普通票" required></div><div class="field"><label>票价</label><input class="input" name="price" value="10.00" required></div><div class="field"><label>名额</label><input class="input" type="number" min="0" name="quota" value="50" required></div></div>
+                <div class="form-actions"><button class="btn btn-sm btn-accent" type="submit">添加票种</button></div>
+              </form>
+            </section>
+          </div>
+
+          <aside>
+            <section class="panel" style="margin-bottom:16px">
+              <h2>检票员分配</h2>
+              <form id="assign-form" class="stack">
+                <div class="field"><label>场次</label><select class="input" id="assign-session" name="session_id"></select></div>
+                <div class="field"><label>检票员</label><select class="input" id="assign-inspector" name="inspector"></select></div>
+                <div class="form-actions"><button class="btn btn-sm" type="submit">分配</button><button class="btn btn-sm btn-ghost" type="button" id="revoke">撤销</button></div>
+              </form>
+            </section>
+
+            <section class="panel" style="margin-bottom:16px">
+              <h2>统计</h2>
+              <button class="btn btn-sm" type="button" id="load-stats">加载活动统计</button>
+              <div id="stats" class="stat-grid"></div>
+            </section>
+
+            <section class="panel" style="margin-bottom:16px">
+              <h2>场次名单</h2>
+              <div class="field"><label>场次</label><select class="input" id="roster-session"></select></div>
+              <div class="form-actions"><button class="btn btn-sm" type="button" id="load-roster">加载名单</button></div>
+              <div id="roster" style="margin-top:10px"></div>
+            </section>
+
+            <section class="panel" style="margin-bottom:16px">
+              <h2>名单导出</h2>
+              <p class="muted" style="font-size:10px;line-height:1.5">默认脱敏；完整信息需管理员审批并填写用途。</p>
+              <div class="form-actions"><button class="btn btn-sm" type="button" id="export-masked">导出脱敏 CSV</button><button class="btn btn-sm btn-ghost" type="button" id="export-full">导出完整 CSV</button></div>
+              <form id="full-export-form" class="stack" style="margin-top:10px">
+                <div class="field"><label>完整导出用途</label><input class="input" name="purpose" placeholder="例如：活动复盘"></div>
+                <button class="btn btn-sm btn-ghost" type="submit">申请完整导出</button>
+              </form>
+            </section>
+
+            <section class="panel" style="margin-bottom:16px">
+              <h2>取消活动</h2>
+              <form id="cancel-form" class="stack">
+                <div class="field"><label>取消理由</label><input class="input" name="reason" required></div>
+                <button class="btn btn-sm btn-accent" type="submit">取消并退款</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <h2>黑名单</h2>
+              <form id="blacklist-form" class="stack">
+                <div class="field"><label>参与者账号</label><input class="input" name="account" required></div>
+                <div class="field"><label>理由</label><input class="input" name="reason" required></div>
+                <div class="form-actions"><button class="btn btn-sm" type="submit">拉黑</button><button class="btn btn-sm btn-ghost" type="button" id="unblacklist">解除</button></div>
+              </form>
+            </section>
+          </aside>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script src="organizer.js"></script>
+</body>
+</html>

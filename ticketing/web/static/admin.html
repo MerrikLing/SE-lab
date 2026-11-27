@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平台治理 · 场次</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="content">
+      <div class="topbar">
+        <div class="crumb"><b>ADMIN</b> / 平台治理</div>
+        <div class="top-actions"><span class="pill"><span class="live-dot"></span>只读 + 审核</span></div>
+      </div>
+
+      <section class="page-head compact">
+        <div>
+          <div class="eyebrow">PLATFORM / GOVERNANCE</div>
+          <h1 class="display">审核，下架，留痕。</h1>
+          <p class="lede">管理员负责审核、下架、举报处理、角色变更与日志查询；不代替组织者编辑活动内容。</p>
+        </div>
+      </section>
+
+      <div class="section-head"><h2>待审活动</h2><button class="btn btn-sm btn-ghost" id="refresh-pending" type="button">刷新</button></div>
+      <div id="pending-events" class="record-list"></div>
+
+      <div class="detail-grid" style="margin-top:8px">
+        <div>
+          <div class="section-head"><h2>组织者申请</h2><button class="btn btn-sm btn-ghost" id="refresh-applications" type="button">刷新</button></div>
+          <div id="applications" class="record-list"></div>
+
+          <div class="section-head"><h2>待处理举报</h2><button class="btn btn-sm btn-ghost" id="refresh-reports" type="button">刷新</button></div>
+          <div id="reports" class="record-list"></div>
+
+          <div class="section-head"><h2>完整导出申请</h2><button class="btn btn-sm btn-ghost" id="refresh-exports" type="button">刷新</button></div>
+          <div id="export-requests" class="record-list"></div>
+        </div>
+
+        <aside>
+          <section class="panel" style="margin-bottom:16px">
+            <h2>下架 / 恢复</h2>
+            <form id="unlist-form" class="stack">
+              <div class="field"><label>活动编号</label><input class="input" name="event_id" required></div>
+              <div class="field"><label>下架理由</label><input class="input" name="reason" placeholder="违规 / 投诉核实"></div>
+              <div class="form-actions"><button class="btn btn-sm btn-accent" type="submit">下架</button><button class="btn btn-sm btn-ghost" type="button" id="relist">恢复上架</button></div>
+            </form>
+          </section>
+
+          <section class="panel" style="margin-bottom:16px">
+            <h2>角色变更</h2>
+            <form id="role-form" class="stack">
+              <div class="field"><label>账号</label><input class="input" name="account" required></div>
+              <div class="field"><label>角色</label><select class="input" name="role"><option value="organizer">组织者</option><option value="inspector">检票员</option><option value="admin">管理员</option></select></div>
+              <div class="form-actions"><button class="btn btn-sm" type="submit">授予</button><button class="btn btn-sm btn-ghost" type="button" id="revoke-role">撤销</button></div>
+            </form>
+          </section>
+
+          <section class="panel" style="margin-bottom:16px">
+            <h2>平台统计</h2>
+            <div class="form-row"><div class="field"><label>开始</label><input class="input" type="date" id="stats-from"></div><div class="field"><label>结束</label><input class="input" type="date" id="stats-to"></div></div>
+            <div class="form-actions"><button class="btn btn-sm" type="button" id="load-platform-stats">加载统计</button></div>
+            <div id="platform-stats" class="stat-grid"></div>
+          </section>
+
+          <section class="panel">
+            <h2>审计日志</h2>
+            <form id="audit-form" class="stack">
+              <div class="form-row"><div class="field"><label>从</label><input class="input" type="date" name="from_at"></div><div class="field"><label>到</label><input class="input" type="date" name="to_at"></div></div>
+              <div class="form-row"><div class="field"><label>操作人账号</label><input class="input" name="actor"></div><div class="field"><label>对象类型</label><input class="input" name="target_type" placeholder="event / registration"></div></div>
+              <div class="field"><label>对象编号</label><input class="input" name="target_id"></div>
+              <button class="btn btn-sm" type="submit">查询</button>
+            </form>
+            <div id="audit" style="margin-top:10px"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

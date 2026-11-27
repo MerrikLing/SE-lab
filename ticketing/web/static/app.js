@@ -56,6 +56,31 @@
     location.replace("/login.html");
   }
 
+  async function download(path) {
+    const headers = {};
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(path, { headers });
+    if (!response.ok) {
+      const text = await response.text();
+      let message = "下载失败";
+      try { message = JSON.parse(text).error.message; } catch (_) { /* 忽略 */ }
+      throw new ApiError(message, "download_failed", response.status);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = /filename="?([^";]+)"?/.exec(disposition);
+    const filename = match ? match[1] : "export.csv";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function me() {
     if (!hasToken()) return null;
     try {
@@ -233,7 +258,7 @@
   }
 
   window.App = {
-    ApiError, api, clearAuth, hasToken, login, logout, me, requireAuth, mount,
+    ApiError, api, clearAuth, hasToken, login, logout, download, me, requireAuth, mount,
     escape, fmtDateTime, fmtDate, money, statusStamp, toast, handleError,
     onSubmit, newKey, query, ROLE_LABELS,
   };

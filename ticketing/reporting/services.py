@@ -8,6 +8,7 @@ from datetime import datetime
 
 from ticketing.catalog.ports import EventRepository, EventSessionRepository
 from ticketing.identity.policies import AccessPolicy, default_access_rules
+from ticketing.identity.ports import AccessRepository
 from ticketing.registration.policies import ContactMasker
 from ticketing.shared.audit import new_audit_entry
 from ticketing.shared.context import AccessContext, ActorContext
@@ -17,6 +18,7 @@ from ticketing.shared.dto import (
     Page,
     PageRequest,
     PlatformStats,
+    RosterRow,
     SessionStats,
 )
 from ticketing.shared.errors import NotFoundError, PermissionDenied, ValidationError
@@ -43,6 +45,7 @@ class ReportingService:
         export_requests: ExportRequestRepository,
         exporter: RosterExporter,
         audit: AuditPort,
+        access: AccessRepository | None = None,
         access_policy: AccessPolicy | None = None,
     ) -> None:
         self._events = events
@@ -51,6 +54,7 @@ class ReportingService:
         self._exports = export_requests
         self._exporter = exporter
         self._audit = audit
+        self._access_repo = access
         self._access = access_policy or AccessPolicy(default_access_rules())
         self._masker = ContactMasker()
 
@@ -89,6 +93,39 @@ class ReportingService:
             )
         )
         return file
+
+    def roster(
+        self,
+        event_id: EventId,
+        session_id: EventSessionId | None,
+        actor: ActorContext,
+    ) -> list[RosterRow]:
+        event = self._event(event_id)
+        session = self._sessions.get(session_id) if session_id else None
+        if session_id is not None and (
+            session is None or session.event_id != event_id
+        ):
+            raise NotFoundError("场次不存在")
+        assigned = bool(
+            self._access_repo is not None
+            and session_id is not None
+            and self._access_repo.is_assigned(session_id, actor.user_id)
+        )
+        self._access.require(
+            AccessContext(
+                actor=actor,
+                owner_id=event.organizer_id,
+                session_id=session_id,
+                inspector_assigned=assigned,
+            ),
+            Action.ROSTER_VIEW,
+        )
+        rows = list(self._read.roster_rows(event_id))
+        if session_id is not None:
+            rows = [row for row in rows if row.session_id == session_id]
+        return [
+            replace(row, phone=self._masker.mask(row.phone)) for row in rows
+        ]
 
     def request_full_export(
         self, event_id: EventId, purpose: str, actor: ActorContext, now: datetime

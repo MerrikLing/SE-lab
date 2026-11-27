@@ -245,13 +245,26 @@ class ApiTest(unittest.TestCase):
 
     def test_unknown_api_route_is_404(self) -> None:
         token = self.login("alice")
-        status, _ = self.call(
+        status, _ = self.call("POST", "/api/unknown", {}, token=token)
+        self.assertEqual(status, 404)
+
+    def test_participant_cannot_create_event(self) -> None:
+        token = self.login("alice")
+        status, payload = self.call(
             "POST",
             "/api/events",
-            {"title": "x"},
+            {
+                "title": "x",
+                "category": "音乐",
+                "location": "中心广场",
+                "sale_start_at": (NOW - timedelta(hours=1)).isoformat(),
+                "registration_deadline": (NOW + timedelta(hours=1)).isoformat(),
+                "sessions": [],
+            },
             token=token,
         )
-        self.assertEqual(status, 404)
+        self.assertEqual(status, 403)
+        self.assertEqual(payload["error"]["code"], "permission_denied")
 
     def test_static_pages_are_served(self) -> None:
         for path in [
@@ -259,9 +272,15 @@ class ApiTest(unittest.TestCase):
             "/discover.html",
             "/event.html",
             "/my.html",
+            "/organizer.html",
+            "/inspector.html",
+            "/admin.html",
             "/app.css",
             "/app.js",
             "/login.js",
+            "/organizer.js",
+            "/inspector.js",
+            "/admin.js",
         ]:
             with urlopen(self.base + path, timeout=10) as response:
                 body = response.read().decode("utf-8")
@@ -274,6 +293,275 @@ class ApiTest(unittest.TestCase):
         status, payload = self.call("GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(payload["data"]["status"], "ok")
+
+    def session_body(self, capacity: int = 3) -> dict:
+        return {
+            "start_at": (NOW + timedelta(hours=5)).isoformat(),
+            "end_at": (NOW + timedelta(hours=7)).isoformat(),
+            "location": "二号厅",
+            "capacity": capacity,
+            "ticket_types": [
+                {"name": "普通票", "price": "10.00", "quota": capacity}
+            ],
+        }
+
+    def event_body(self) -> dict:
+        return {
+            "title": "新活动",
+            "category": "讲座",
+            "location": "图书馆",
+            "description": "测试",
+            "sale_start_at": (NOW - timedelta(hours=1)).isoformat(),
+            "registration_deadline": (NOW + timedelta(hours=1)).isoformat(),
+            "sessions": [self.session_body()],
+        }
+
+    def call_raw(self, path: str, token: str):
+        request = Request(
+            self.base + path,
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        with urlopen(request, timeout=10) as response:
+            return (
+                response.status,
+                response.read(),
+                response.headers.get("Content-Type"),
+            )
+
+    def test_organizer_create_submit_review_and_export(self) -> None:
+        organizer = self.login("org")
+        admin = self.login("admin", "Admin1234")
+
+        status, created = self.call(
+            "POST", "/api/events", self.event_body(), token=organizer
+        )
+        self.assertEqual(status, 201, created)
+        event_id = created["data"]["event_id"]
+
+        status, listed = self.call("GET", "/api/organizer/events", token=organizer)
+        self.assertEqual(status, 200)
+        self.assertIn(event_id, [item["event_id"] for item in listed["data"]])
+
+        status, submitted = self.call(
+            "POST", f"/api/events/{event_id}/submit", token=organizer
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(submitted["data"]["status"], "pending_review")
+
+        status, pending = self.call(
+            "GET", "/api/admin/events/pending", token=admin
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(event_id, [item["event_id"] for item in pending["data"]["items"]])
+
+        status, approved = self.call(
+            "POST",
+            f"/api/admin/events/{event_id}/review",
+            {"approve": True, "comment": "通过"},
+            token=admin,
+        )
+        self.assertEqual(status, 200, approved)
+        self.assertEqual(approved["data"]["status"], "published")
+
+        status, added = self.call(
+            "POST",
+            f"/api/events/{event_id}/sessions",
+            self.session_body(),
+            token=organizer,
+        )
+        self.assertEqual(status, 201, added)
+
+        status, again = self.call(
+            "POST",
+            f"/api/admin/events/{event_id}/review",
+            {"approve": True, "comment": "通过"},
+            token=admin,
+        )
+        self.assertEqual(status, 200, again)
+
+        status, stats = self.call(
+            "GET", f"/api/events/{event_id}/stats", token=organizer
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(stats["data"]["total_capacity"], 6)
+
+        status, roster = self.call(
+            "GET", f"/api/events/{event_id}/roster", token=organizer
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(roster["data"], [])
+
+        status, content, content_type = self.call_raw(
+            f"/api/events/{event_id}/export?scope=masked", organizer
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("text/csv", content_type)
+        self.assertTrue(content.decode("utf-8-sig").startswith("报名号"))
+
+    def test_inspector_scan_and_roster(self) -> None:
+        alice = self.login("alice")
+        status, registration = self.call(
+            "POST",
+            "/api/registrations",
+            {
+                "event_id": self.event_id,
+                "session_id": self.session_id,
+                "ticket_type_id": self.ticket_id,
+                "beneficiaries": ["alice"],
+            },
+            token=alice,
+            headers={"Idempotency-Key": "inspector-flow"},
+        )
+        self.assertEqual(status, 201, registration)
+        registration_id = registration["data"]["outcomes"][0]["registration_id"]
+        status, ticket = self.call(
+            "GET",
+            f"/api/registrations/{registration_id}/ticket",
+            token=alice,
+        )
+        self.assertEqual(status, 200)
+
+        inspector = self.login("inspector")
+        status, sessions = self.call(
+            "GET", "/api/inspector/sessions", token=inspector
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(sessions["data"][0]["session_id"], self.session_id)
+
+        status, scanned = self.call(
+            "POST",
+            "/api/checkin/scan",
+            {"session_id": self.session_id, "code": ticket["data"]["code"]},
+            token=inspector,
+        )
+        self.assertEqual(status, 200, scanned)
+        self.assertEqual(scanned["data"]["outcome"], "checked_in")
+
+        status, again = self.call(
+            "POST",
+            "/api/checkin/scan",
+            {"session_id": self.session_id, "code": ticket["data"]["code"]},
+            token=inspector,
+        )
+        self.assertEqual(again["data"]["outcome"], "already_checked_in")
+
+        status, roster = self.call(
+            "GET", f"/api/sessions/{self.session_id}/roster", token=inspector
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(roster["data"]), 1)
+        self.assertIn("138****0000", roster["data"][0]["phone"])
+
+    def test_admin_governance_flow(self) -> None:
+        alice = self.login("alice")
+        admin = self.login("admin", "Admin1234")
+
+        status, application = self.call(
+            "POST",
+            "/api/organizer-applications",
+            {"reason": "想办读书会"},
+            token=alice,
+        )
+        self.assertEqual(status, 201)
+        application_id = application["data"]["id"]
+
+        status, applications = self.call(
+            "GET", "/api/admin/applications", token=admin
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(applications["data"]["total"], 1)
+
+        status, decided = self.call(
+            "POST",
+            f"/api/admin/applications/{application_id}/decide",
+            {"approve": True, "note": ""},
+            token=admin,
+        )
+        self.assertEqual(status, 200, decided)
+        self.assertEqual(decided["data"]["status"], "approved")
+
+        status, me = self.call("GET", "/api/me", token=alice)
+        self.assertIn("organizer", me["data"]["user"]["roles"])
+
+        status, report = self.call(
+            "POST",
+            "/api/reports",
+            {"event_id": self.event_id, "reason": "信息不实"},
+            token=alice,
+        )
+        self.assertEqual(status, 201)
+        report_id = report["data"]["id"]
+
+        status, reports = self.call("GET", "/api/admin/reports", token=admin)
+        self.assertEqual(status, 200)
+        self.assertEqual(reports["data"]["total"], 1)
+
+        status, handled = self.call(
+            "POST",
+            f"/api/admin/reports/{report_id}/handle",
+            {"decision": "dismiss", "note": "证据不足"},
+            token=admin,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(handled["data"]["status"], "dismissed")
+
+        status, stats = self.call(
+            "GET", "/api/admin/platform-stats", token=admin
+        )
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(stats["data"]["activities"], 1)
+
+        status, audit = self.call(
+            "GET", "/api/admin/audit?target_type=http", token=admin
+        )
+        self.assertEqual(status, 200)
+
+    def test_full_export_requires_admin_approval(self) -> None:
+        organizer = self.login("org")
+        admin = self.login("admin", "Admin1234")
+        alice = self.login("alice")
+        status, _ = self.call(
+            "POST",
+            "/api/registrations",
+            {
+                "event_id": self.event_id,
+                "session_id": self.session_id,
+                "ticket_type_id": self.ticket_id,
+                "beneficiaries": ["alice"],
+            },
+            token=alice,
+            headers={"Idempotency-Key": "export-flow"},
+        )
+        self.assertEqual(status, 201)
+
+        status, request = self.call(
+            "POST",
+            f"/api/events/{self.event_id}/export-requests",
+            {"purpose": "活动复盘"},
+            token=organizer,
+        )
+        self.assertEqual(status, 201, request)
+        request_id = request["data"]["request_id"]
+
+        status, pending = self.call(
+            "GET", "/api/admin/export-requests", token=admin
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(pending["data"]["total"], 1)
+
+        status, decided = self.call(
+            "POST",
+            f"/api/admin/export-requests/{request_id}/decide",
+            {"approve": True, "note": "同意"},
+            token=admin,
+        )
+        self.assertEqual(status, 200)
+
+        status, content, _ = self.call_raw(
+            f"/api/events/{self.event_id}/export?scope=full", organizer
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("13800000000", content.decode("utf-8-sig"))
 
 
 if __name__ == "__main__":

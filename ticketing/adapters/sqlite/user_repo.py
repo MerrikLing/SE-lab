@@ -75,6 +75,14 @@ class SqliteUserRepository:
             raise ConcurrencyConflict("用户数据已被其他操作修改")
         user.version += 1
 
+    def list_by_role(self, role: Role) -> list[User]:
+        rows = self._conn.execute(
+            "SELECT * FROM app_user ORDER BY display_name, account"
+        ).fetchall()
+        return [
+            user for user in (_to_user(row) for row in rows) if role in user.roles
+        ]
+
     def get_auth_session(self, token_hash: str) -> AuthSession | None:
         row = self._conn.execute(
             "SELECT * FROM auth_session WHERE token_hash = ?", (token_hash,)
