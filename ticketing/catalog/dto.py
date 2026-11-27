@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from .domain import Event
+
 
 @dataclass(frozen=True, slots=True)
 class TicketTypeDraft:
@@ -49,3 +51,11 @@ class UpdateTicketTypeCommand:
     name: str | None = None
     price: Decimal | None = None
     quota: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CancelEventResult:
+    event: Event
+    invalidated: int
+    refunded: int
+    skipped_terminal: int

@@ -25,7 +25,12 @@ from ticketing.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from ticketing.shared.ports import AuditPort, EventSearchReadPort, OutboxPort
+from ticketing.shared.ports import (
+    AuditPort,
+    EventSearchReadPort,
+    OutboxPort,
+    RegistrationInvalidationPort,
+)
 from ticketing.shared.types import (
     Action,
     EventId,
@@ -39,6 +44,7 @@ from ticketing.shared.types import (
 
 from .domain import Event, EventPatch, EventSession, EventSnapshot, TicketType
 from .dto import (
+    CancelEventResult,
     CreateEventCommand,
     SessionDraft,
     TicketTypeDraft,
@@ -347,6 +353,79 @@ def _review_event(
     )
 
 
+class EventLifecycleService:
+    def __init__(
+        self,
+        *,
+        events: EventRepository,
+        sessions: EventSessionRepository,
+        seats: SeatInventoryPort,
+        invalidation: RegistrationInvalidationPort,
+        outbox: OutboxPort,
+        audit: AuditPort,
+        access_policy: AccessPolicy | None = None,
+    ) -> None:
+        self._events = events
+        self._sessions = sessions
+        self._seats = seats
+        self._invalidation = invalidation
+        self._outbox = outbox
+        self._audit = audit
+        self._access = access_policy or AccessPolicy(default_access_rules())
+
+    def cancel_event(
+        self, event_id: EventId, reason: str, actor: ActorContext, now: datetime
+    ) -> CancelEventResult:
+        event = self._events.get(event_id)
+        if event is None:
+            raise NotFoundError("活动不存在")
+        self._access.require(
+            AccessContext(actor=actor, owner_id=event.organizer_id),
+            Action.EVENT_CANCEL,
+        )
+        if not reason.strip():
+            raise ValidationError("取消活动必须填写理由")
+
+        sessions = list(self._sessions.list_by_event(event_id))
+        earliest = min(
+            (session.start_at for session in sessions), default=None
+        )
+        event.assert_cancellable(now, earliest)
+        before_status = event.status.value
+
+        event.cancel(now)
+        report = self._invalidation.invalidate_for_event(
+            event_id, reason.strip(), now
+        )
+        for session in sessions:
+            self._seats.reset(session.id)
+
+        self._events.save(event)
+        self._outbox.enqueue(_event_cancelled_event(event, now))
+        self._audit.record_success(
+            new_audit_entry(
+                action="event:cancel",
+                actor=actor,
+                target_type="event",
+                target_id=str(event.id),
+                before={"status": before_status},
+                after={
+                    "status": event.status.value,
+                    "invalidated": report.invalidated,
+                    "refunded": report.refunded,
+                    "skipped_terminal": report.skipped_terminal,
+                },
+                now=now,
+            )
+        )
+        return CancelEventResult(
+            event=event,
+            invalidated=report.invalidated,
+            refunded=report.refunded,
+            skipped_terminal=report.skipped_terminal,
+        )
+
+
 class EventQueryService:
     def __init__(
         self, *, events: EventRepository, search: EventSearchReadPort
@@ -374,6 +453,14 @@ class EventQueryService:
         if detail is None:
             raise NotFoundError("活动不存在")
         return detail
+
+
+def _event_cancelled_event(event: Event, now: datetime) -> DomainEvent:
+    return DomainEvent(
+        event_type="EventCancelled",
+        occurred_at=now,
+        payload={"event_id": str(event.id), "event_title": event.title},
+    )
 
 
 class SessionManagementService:
