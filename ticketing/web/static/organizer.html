@@ -89,12 +89,26 @@
               </form>
             </section>
 
-            <section class="panel">
+            <section class="panel" style="margin-bottom:16px">
               <h2>追加票种</h2>
               <form id="add-ticket-form" class="stack">
                 <div class="field"><label>场次</label><select class="input" id="ticket-session" name="session_id"></select></div>
                 <div class="form-row three"><div class="field"><label>票种名</label><input class="input" name="name" value="普通票" required></div><div class="field"><label>票价</label><input class="input" name="price" value="10.00" required></div><div class="field"><label>名额</label><input class="input" type="number" min="0" name="quota" value="50" required></div></div>
                 <div class="form-actions"><button class="btn btn-sm btn-accent" type="submit">添加票种</button></div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <h2>修改场次 / 票种</h2>
+              <form id="update-session-form" class="stack" style="margin-bottom:16px">
+                <div class="field"><label>场次</label><select class="input" id="update-session" name="session_id"></select></div>
+                <div class="form-row"><div class="field"><label>开始</label><input class="input" type="datetime-local" name="start_at"></div><div class="field"><label>结束</label><input class="input" type="datetime-local" name="end_at"></div></div>
+                <div class="form-row three"><div class="field"><label>地点</label><input class="input" name="location"></div><div class="field"><label>容量</label><input class="input" type="number" min="0" name="capacity"></div><div class="field"><label>&nbsp;</label><button class="btn btn-sm" type="submit">保存场次</button></div></div>
+              </form>
+              <form id="update-ticket-form" class="stack">
+                <div class="form-row"><div class="field"><label>场次</label><select class="input" id="update-ticket-session" name="session_id"></select></div><div class="field"><label>票种</label><select class="input" id="update-ticket" name="ticket_type_id"></select></div></div>
+                <div class="form-row three"><div class="field"><label>名称</label><input class="input" name="name"></div><div class="field"><label>票价</label><input class="input" name="price"></div><div class="field"><label>名额</label><input class="input" type="number" min="0" name="quota"></div></div>
+                <div class="form-actions"><button class="btn btn-sm" type="submit">保存票种</button><button class="btn btn-sm btn-ghost" type="button" id="delete-ticket">删除票种</button></div>
               </form>
             </section>
           </div>

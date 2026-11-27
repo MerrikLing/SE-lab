@@ -138,9 +138,53 @@
     document.getElementById("assign-session").innerHTML = options;
     document.getElementById("roster-session").innerHTML = options;
     document.getElementById("ticket-session").innerHTML = options;
+    bindUpdateForms(detail);
     statsBox.innerHTML = "";
     rosterBox.innerHTML = "";
     editor.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function bindUpdateForms(detail) {
+    const sessions = detail.sessions || [];
+    const options = sessionOptions(sessions);
+    const sessionSelect = document.getElementById("update-session");
+    const ticketSession = document.getElementById("update-ticket-session");
+    const ticketSelect = document.getElementById("update-ticket");
+    const sessionForm = document.getElementById("update-session-form");
+    const ticketForm = document.getElementById("update-ticket-form");
+    sessionSelect.innerHTML = options;
+    ticketSession.innerHTML = options;
+
+    const fillSession = () => {
+      const session = sessions.find((item) => item.session_id === sessionSelect.value);
+      if (!session) return;
+      sessionForm.elements.namedItem("start_at").value = toLocalInput(session.start_at);
+      sessionForm.elements.namedItem("end_at").value = toLocalInput(session.end_at);
+      sessionForm.elements.namedItem("location").value = session.location;
+      sessionForm.elements.namedItem("capacity").value = session.capacity;
+    };
+    const fillTicket = () => {
+      const session = sessions.find((item) => item.session_id === ticketSession.value);
+      const ticket = session
+        ? (session.ticket_types || []).find((item) => item.ticket_type_id === ticketSelect.value)
+        : null;
+      ticketForm.elements.namedItem("name").value = ticket ? ticket.name : "";
+      ticketForm.elements.namedItem("price").value = ticket ? ticket.price : "";
+      ticketForm.elements.namedItem("quota").value = ticket ? ticket.quota : "";
+    };
+    const fillTickets = () => {
+      const session = sessions.find((item) => item.session_id === ticketSession.value);
+      ticketSelect.innerHTML = session
+        ? session.ticket_types.map((ticket) => `<option value="${App.escape(ticket.ticket_type_id)}">${App.escape(ticket.name)}</option>`).join("")
+        : "";
+      fillTicket();
+    };
+
+    sessionSelect.onchange = fillSession;
+    ticketSession.onchange = fillTickets;
+    ticketSelect.onchange = fillTicket;
+    fillSession();
+    fillTickets();
   }
 
   async function selectEvent(eventId) {
@@ -279,6 +323,60 @@
     });
     App.toast("票种已添加。", "success");
     await refreshAll();
+  });
+
+  App.onSubmit(document.getElementById("update-session-form"), async (form) => {
+    if (!selected) return;
+    const sessionId = String(form.get("session_id"));
+    const body = {
+      start_at: toIso(form.get("start_at")),
+      end_at: toIso(form.get("end_at")),
+      location: String(form.get("location") || ""),
+      capacity: Number(form.get("capacity")),
+    };
+    if (!body.start_at || !body.end_at) {
+      throw new Error("场次开始与结束时间不能为空");
+    }
+    await App.api(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "PUT",
+      body,
+    });
+    App.toast("场次已保存。", "success");
+    await refreshAll();
+  });
+
+  App.onSubmit(document.getElementById("update-ticket-form"), async (form) => {
+    const sessionId = String(form.get("session_id"));
+    const ticketId = String(form.get("ticket_type_id"));
+    if (!ticketId) return;
+    await App.api(`/api/ticket-types/${encodeURIComponent(ticketId)}`, {
+      method: "PUT",
+      body: {
+        session_id: sessionId,
+        name: String(form.get("name")),
+        price: String(form.get("price")),
+        quota: Number(form.get("quota")),
+      },
+    });
+    App.toast("票种已保存。", "success");
+    await refreshAll();
+  });
+
+  document.getElementById("delete-ticket").addEventListener("click", async () => {
+    const sessionId = document.getElementById("update-ticket-session").value;
+    const ticketId = document.getElementById("update-ticket").value;
+    if (!ticketId) return;
+    if (!window.confirm("删除这个票种？已售出的票种会被拒绝。")) return;
+    try {
+      await App.api(`/api/ticket-types/${encodeURIComponent(ticketId)}`, {
+        method: "DELETE",
+        body: { session_id: sessionId },
+      });
+      App.toast("票种已删除。", "success");
+      await refreshAll();
+    } catch (error) {
+      App.handleError(error);
+    }
   });
 
   App.onSubmit(document.getElementById("assign-form"), async (form) => {
