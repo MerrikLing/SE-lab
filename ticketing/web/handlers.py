@@ -17,7 +17,7 @@ from ticketing.identity.domain import User
 from ticketing.identity.dto import LoginCommand, RegisterUserCommand
 from ticketing.registration.dto import RegisterCommand
 from ticketing.shared.dto import AuditFilter, EventSearchCriteria, PageRequest, SortSpec
-from ticketing.shared.errors import NotFoundError, ValidationError
+from ticketing.shared.errors import NotFoundError, PermissionDenied, ValidationError
 from ticketing.shared.types import (
     EventId,
     EventSessionId,
@@ -663,6 +663,9 @@ def revoke_inspector(req: Request, session_id: str):
 
 
 def list_inspectors(req: Request):
+    actor = req.require_actor()
+    if not actor.has_role(Role.ORGANIZER):
+        raise PermissionDenied("只有组织者可以查看检票员列表")
     users = req.scope.users.list_by_role(Role.INSPECTOR)
     return 200, [_user_payload(user) for user in users]
 

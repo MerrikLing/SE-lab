@@ -248,6 +248,14 @@ class ApiTest(unittest.TestCase):
         status, _ = self.call("POST", "/api/unknown", {}, token=token)
         self.assertEqual(status, 404)
 
+    def test_participant_cannot_list_inspectors(self) -> None:
+        token = self.login("alice")
+        status, payload = self.call(
+            "GET", "/api/organizer/inspectors", token=token
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(payload["error"]["code"], "permission_denied")
+
     def test_participant_cannot_create_event(self) -> None:
         token = self.login("alice")
         status, payload = self.call(
