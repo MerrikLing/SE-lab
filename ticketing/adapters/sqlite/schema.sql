@@ -254,4 +254,18 @@ CREATE TABLE IF NOT EXISTS export_request (
   CHECK (status IN ('pending','approved','rejected'))
 );
 
+CREATE TABLE IF NOT EXISTS outbox_message (
+  id              TEXT PRIMARY KEY,
+  event_type      TEXT NOT NULL,
+  payload_json    TEXT NOT NULL,
+  created_at      TEXT NOT NULL,
+  published_at    TEXT,
+  attempts        INTEGER NOT NULL DEFAULT 0,
+  last_error      TEXT,
+  next_attempt_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_outbox_pending
+  ON outbox_message(published_at, next_attempt_at);
+
 PRAGMA user_version = 1;
