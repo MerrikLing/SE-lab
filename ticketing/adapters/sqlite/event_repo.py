@@ -12,7 +12,7 @@ from decimal import Decimal
 
 from ticketing.catalog.domain import Event, EventSession, TicketType
 from ticketing.shared.dto import Page, PageRequest
-from ticketing.shared.errors import ConcurrencyConflict
+from ticketing.shared.errors import ConcurrencyConflict, ValidationError
 from ticketing.shared.timeutil import from_iso, to_iso
 from ticketing.shared.types import (
     EventId,
@@ -248,17 +248,23 @@ class SqliteEventSessionRepository:
             )
 
     def remove(self, session_id: EventSessionId) -> None:
-        self._conn.execute(
-            "DELETE FROM ticket_type WHERE session_id = ?", (str(session_id),)
-        )
-        self._conn.execute(
-            "DELETE FROM event_session WHERE id = ?", (str(session_id),)
-        )
+        try:
+            self._conn.execute(
+                "DELETE FROM ticket_type WHERE session_id = ?", (str(session_id),)
+            )
+            self._conn.execute(
+                "DELETE FROM event_session WHERE id = ?", (str(session_id),)
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValidationError("场次已有报名历史，不能删除") from exc
 
     def remove_ticket_type(self, ticket_type_id: TicketTypeId) -> None:
-        self._conn.execute(
-            "DELETE FROM ticket_type WHERE id = ?", (str(ticket_type_id),)
-        )
+        try:
+            self._conn.execute(
+                "DELETE FROM ticket_type WHERE id = ?", (str(ticket_type_id),)
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValidationError("票种已有报名历史，不能删除") from exc
 
     def mark_settled(self, session_id: EventSessionId, now: datetime) -> None:
         self._conn.execute(

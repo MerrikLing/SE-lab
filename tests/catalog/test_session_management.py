@@ -180,6 +180,43 @@ class SessionManagementServiceTest(ServiceTestCase):
                 self.session.id, ticket.id, self.actor, NOW
             )
 
+    def _insert_cancelled_history(self) -> None:
+        ticket = self.sessions.get(self.session.id).ticket_types[0]
+        self.uow.conn.execute(
+            """
+            INSERT INTO registration
+              (id, event_id, session_id, ticket_type_id, participant_id,
+               purchaser_id, status, waitlist_no, seat_no, payment_status,
+               payment_ref, qr_nonce, created_at, updated_at, version)
+            VALUES ('r-history', ?, ?, ?, ?, ?, 'cancelled', NULL, 1, 'paid',
+                    'sim:r-history', 'n-history', ?, ?, 0)
+            """,
+            (
+                str(self.event.id),
+                str(self.session.id),
+                str(ticket.id),
+                str(self.participant.id),
+                str(self.participant.id),
+                NOW.isoformat(),
+                NOW.isoformat(),
+            ),
+        )
+
+    def test_remove_session_with_registration_history_is_rejected(self) -> None:
+        self._insert_cancelled_history()
+
+        with self.assertRaises(ValidationError):
+            self.service.remove_session(self.session.id, self.actor, NOW)
+
+    def test_remove_ticket_type_with_history_is_rejected(self) -> None:
+        self._insert_cancelled_history()
+        ticket = self.sessions.get(self.session.id).ticket_types[0]
+
+        with self.assertRaises(ValidationError):
+            self.service.remove_ticket_type(
+                self.session.id, ticket.id, self.actor, NOW
+            )
+
     def test_assign_and_revoke_inspector(self) -> None:
         self.service.assign_inspector(
             self.session.id, self.inspector.id, self.actor, NOW
