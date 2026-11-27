@@ -104,4 +104,9 @@
 9. **`ReportingService.roster`、`UserRepository.list_by_role`、`list_by_purchaser`**：为检票员名单与“我的票夹含代报”提供只读能力。
 10. **Web 用 7 个页面承载设计稿 5 屏 + 16 屏清单**：登录、发现、详情、我的、组织者、检票员、管理员；组织者/管理员以页内面板承载子功能，视觉沿用 lab2 设计稿。
 11. **失败审计在 Web 边界写入**：SQLite 单写者下，业务事务内开独立连接会锁死；因此在回滚后由 `AppContext.record_failure` 独立写入。
-12. **OPTIONAL 未实现**：审计归档、XLSX、>5000 条异步分批取消、读模型投影、对账任务（设计 §10 明确可省）。
+12. **`EventSnapshot` 增加 `session_locations`**：场次地点变更也必须触发重审；同时结构性变更前先同步派生起止时间再比较，避免场次时间修改漏判。
+13. **`EventPatch` 移到 `catalog/commands.py`**：Web 适配器只依赖命令/DTO，不再 import catalog 领域实体；`EventPatch` 仍由 `catalog.domain` 重导出以保持兼容。
+14. **跨模块只读协议**：`RegistrationService` / `SocialService` 只依赖 `EventBooking` / `SessionBooking` / `TicketBooking` / `EventRef` 协议，不再 import catalog 领域实体；检票授权经 `AccessRepository.assign_inspector`。
+15. **Web 只读视图仍有仓储访问**：Web 适配器在“我的报名、组织者活动列表、待审列表、检票场次、账号解析”中直接读仓储组装视图；领域实体 import 已移除，但尚未全部收敛为 application query DTO/端口（见 `docs/code-review-2026-11-27.md`）。
+16. **二维码呈现是部分实现**：后端生成 HMAC 签名票证并验签；Web 以文本票证码展示，检票页支持粘贴/扫码枪输入，未实现浏览器摄像头扫码或 QR 图形渲染。
+17. **OPTIONAL 未实现**：审计归档、XLSX、>5000 条异步分批取消、读模型投影、对账任务（设计 §10 明确可省）。

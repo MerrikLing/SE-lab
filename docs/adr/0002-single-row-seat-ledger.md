@@ -13,6 +13,7 @@
 - `claim` 用 `UPDATE ... WHERE booked_count < capacity RETURNING booked_count`；票种再用 `UPDATE ... WHERE sold_count < quota`，失败补偿场次计数并进入候补。
 - 事务使用 `BEGIN IMMEDIATE`，配合 WAL 与 `busy_timeout`；报名表用部分唯一索引 `(session_id, participant_id) WHERE status IN (...)` 兜底。
 - 容量修改只走 `resize` 条件更新；`save_metadata` 禁写上述计数。
+- 新建场次/票种也不写这些计数列，依赖数据库默认 0；计数从第一条 `claim/reserve` 开始由席位适配器维护。
 
 ## 后果
 

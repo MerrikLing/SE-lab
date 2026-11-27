@@ -9,6 +9,7 @@
 - 领域词汇：[`GLOSSARY.md`](GLOSSARY.md)
 - 关键取舍：[`docs/adr/`](docs/adr/)
 - 性能验收：[`docs/performance.md`](docs/performance.md)
+- 代码审查记录：[`docs/code-review-2026-11-27.md`](docs/code-review-2026-11-27.md)
 
 ## 快速开始
 
