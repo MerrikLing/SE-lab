@@ -8,6 +8,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from ticketing.shared.types import (
+    CancelOutcome,
     EventId,
     EventSessionId,
     RegistrationId,
@@ -89,3 +90,10 @@ class RegisterCommand:
     beneficiaries: tuple[UserId, ...]
     request_id: str
     now: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class CancelResult:
+    outcome: CancelOutcome
+    promoted_registration_id: RegistrationId | None = None
+    promoted_seat_no: int | None = None

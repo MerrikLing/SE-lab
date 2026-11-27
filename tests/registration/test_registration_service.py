@@ -1,117 +1,16 @@
 import unittest
 from datetime import timedelta
-from decimal import Decimal
 
-from ticketing.adapters.sqlite.event_repo import (
-    SqliteEventRepository,
-    SqliteEventSessionRepository,
-)
-from ticketing.adapters.sqlite.idempotency_store import SqliteIdempotencyStore
-from ticketing.adapters.sqlite.registration_repo import SqliteRegistrationRepository
-from ticketing.adapters.sqlite.seat_inventory import SqliteSeatInventory
-from ticketing.catalog.dto import CreateEventCommand, SessionDraft, TicketTypeDraft
-from ticketing.catalog.services import EventAuthoringService, EventReviewService
 from ticketing.identity.domain import BlacklistEntry
-from ticketing.registration.dto import (
-    RegisterCommand,
-    RegistrationOutcomeStatus,
-)
-from ticketing.registration.services import RegistrationService
+from ticketing.registration.dto import RegisterCommand, RegistrationOutcomeStatus
 from ticketing.shared.errors import PermissionDenied, ValidationError
-from ticketing.shared.types import RegistrationStatus, Role, UserId
+from ticketing.shared.types import RegistrationStatus
 
-from tests.support import NOW, RecordingOutbox, ServiceTestCase
+from tests.registration.base import RegistrationTestBase
+from tests.support import NOW
 
 
-class RegistrationServiceTest(ServiceTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        self.events = SqliteEventRepository(self.uow.conn)
-        self.sessions = SqliteEventSessionRepository(self.uow.conn)
-        self.seats = SqliteSeatInventory(self.uow.conn)
-        self.registrations = SqliteRegistrationRepository(self.uow.conn)
-        self.idempotency = SqliteIdempotencyStore(self.uow.conn)
-        self.outbox = RecordingOutbox()
-        self.authoring = EventAuthoringService(
-            events=self.events, sessions=self.sessions, audit=self.audit
-        )
-        self.review = EventReviewService(
-            events=self.events, audit=self.audit, outbox=self.outbox
-        )
-        self.service = RegistrationService(
-            events=self.events,
-            sessions=self.sessions,
-            registrations=self.registrations,
-            seats=self.seats,
-            idempotency=self.idempotency,
-            access=self.access,
-            users=self.users,
-            outbox=self.outbox,
-            audit=self.audit,
-        )
-        self.organizer = self.make_user("org", Role.ORGANIZER)
-        self.organizer_actor = self.actor_for(self.organizer)
-        self.admin = self.make_user("admin", Role.ADMIN)
-        self.admin_actor = self.actor_for(self.admin)
-        self.alice = self.make_user("alice")
-        self.bob = self.make_user("bob")
-        self.carol = self.make_user("carol")
-        self.dave = self.make_user("dave")
-        self.event, self.session = self.create_event(capacity=10)
-
-    def create_event(self, capacity: int = 10):
-        command = CreateEventCommand(
-            title="城市音乐会",
-            category="音乐",
-            location="中心广场",
-            description="简介",
-            cover_url=None,
-            sale_start_at=NOW - timedelta(hours=1),
-            registration_deadline=NOW + timedelta(hours=1),
-            sessions=(
-                SessionDraft(
-                    start_at=NOW + timedelta(hours=2),
-                    end_at=NOW + timedelta(hours=4),
-                    location="中心广场",
-                    capacity=capacity,
-                    ticket_types=(
-                        TicketTypeDraft(
-                            name="普通票", price=Decimal("10.00"), quota=capacity
-                        ),
-                    ),
-                ),
-            ),
-            now=NOW,
-        )
-        event = self.authoring.create_draft(command, self.organizer_actor)
-        self.authoring.submit_for_review(event.id, self.organizer_actor, NOW)
-        self.review.approve(event.id, "通过", self.admin_actor, NOW)
-        session = self.sessions.list_by_event(event.id)[0]
-        return self.events.get(event.id), session
-
-    def submit_registration(
-        self,
-        beneficiaries: tuple[str, ...] = ("alice",),
-        key: str = "key-1",
-        purchaser: str | None = None,
-        now=NOW,
-    ):
-        purchaser_user = self.users.find_user_by_account(purchaser or beneficiaries[0])
-        beneficiary_ids = tuple(
-            self.users.find_user_by_account(name).id for name in beneficiaries
-        )
-        return self.service.register(
-            RegisterCommand(
-                event_id=self.event.id,
-                session_id=self.session.id,
-                ticket_type_id=self.session.ticket_types[0].id,
-                beneficiaries=beneficiary_ids,
-                request_id=key,
-                now=now,
-            ),
-            self.actor_for(purchaser_user),
-        )
-
+class RegistrationServiceTest(RegistrationTestBase):
     def test_register_confirms_seat_and_enqueues_notification(self) -> None:
         result = self.submit_registration()
 
@@ -154,7 +53,9 @@ class RegistrationServiceTest(ServiceTestCase):
 
     def test_more_than_three_beneficiaries_rejected(self) -> None:
         with self.assertRaises(ValidationError):
-            self.submit_registration(beneficiaries=("alice", "bob", "carol", "dave"))
+            self.submit_registration(
+                beneficiaries=("alice", "bob", "carol", "dave")
+            )
 
     def test_proxy_registration_creates_independent_records(self) -> None:
         result = self.submit_registration(
@@ -183,8 +84,7 @@ class RegistrationServiceTest(ServiceTestCase):
             self.submit_registration()
 
     def test_full_session_goes_to_waitlist(self) -> None:
-        event, session = self.create_event(capacity=1)
-        self.event, self.session = event, session
+        self.create_event(capacity=1)
 
         self.submit_registration(beneficiaries=("alice",), key="a")
         second = self.submit_registration(beneficiaries=("bob",), key="b")
@@ -193,7 +93,7 @@ class RegistrationServiceTest(ServiceTestCase):
             second.outcomes[0].status, RegistrationOutcomeStatus.WAITLISTED
         )
         self.assertEqual(second.outcomes[0].waitlist_no, 1)
-        self.assertEqual(self.seats.snapshot(session.id).booked, 1)
+        self.assertEqual(self.seats.snapshot(self.session.id).booked, 1)
 
     def test_register_after_deadline_rejected(self) -> None:
         with self.assertRaises(ValidationError):
