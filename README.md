@@ -89,6 +89,7 @@ python -m unittest tests.test_seed -v                                    # 种�
 ```
 
 当前测试覆盖领域规则、SQLite 适配器、应用服务、HTTP API、并发与种子数据。
+性能与备份验收记录见 [`docs/performance.md`](docs/performance.md)。
 
 ## 手动任务
 
