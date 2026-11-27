@@ -125,6 +125,82 @@ body.dark .ticket-code-slot .ticket-code { background: #0F0F0F; border-color: #4
 .notice { border: 1px solid var(--orange); color: var(--orange); padding: 9px 11px; font-size: 11px; line-height: 1.5; }
 .notice.ok { border-color: #12753A; color: #12753A; }
 
+/* 可读性放大：在 Riso 票根系统上整体提升一档 */
+body { font-size: 16px; }
+.main { padding: 28px 40px 34px; }
+.topbar { height: 36px; margin-bottom: 20px; }
+.brand-name { font-size: 34px; }
+.brand-sub { font-size: 10px; }
+.role-switch { padding: 12px 14px; }
+.role-switch .role { font-size: 15px; }
+.role-switch small { font-size: 9px; }
+.nav-label { font-size: 10px; }
+.nav a { font-size: 15px; padding: 11px 9px; }
+.nav a .n { font-size: 10px; }
+.user-name { font-size: 14px; }
+.user-meta { font-size: 9px; }
+.avatar { width: 38px; height: 38px; font-size: 15px; }
+.sysline { font-size: 9px; }
+.crumb { font-size: 12px; }
+.pill { font-size: 10px; padding: 8px 11px; }
+.eyebrow { font-size: 11px; letter-spacing: 1.8px; }
+.btn { font-size: 13px; padding: 11px 16px; }
+.btn-sm { font-size: 12px; padding: 8px 11px; }
+.chip { font-size: 12px; padding: 8px 12px; }
+.search { height: 42px; }
+.search input { font-size: 14px; }
+.page-head h1 { font-size: 52px; }
+.page-head.compact h1 { font-size: 48px; }
+.page-head .lede { font-size: 14px; }
+.field label, .filters .field label { font-size: 10px; letter-spacing: 1.2px; }
+.input, textarea { font-size: 15px; padding: 11px 13px; }
+.field .hint { font-size: 11px; }
+.event-card h3 { font-size: 26px; }
+.event-card .meta { font-size: 12px; }
+.event-card .price { font-size: 28px; }
+.event-card .price small { font-size: 10px; }
+.ticket-stub .code { font-size: 9px; }
+.ticket-stub .date { font-size: 28px; }
+.ticket-stub .day { font-size: 9px; }
+.stamp { font-size: 9px; padding: 5px 8px; }
+.detail-head .meta { font-size: 14px; }
+.detail-head h1 { font-size: clamp(42px, 4.5vw, 66px); }
+.panel h2 { font-size: 24px; }
+.session-card .when { font-size: 11px; }
+.session-card .place { font-size: 12px; }
+.ticket-option { font-size: 12px; }
+.record h3 { font-size: 17px; }
+.record .meta { font-size: 12px; }
+.status { font-size: 9px; padding: 4px 7px; }
+.message-item .title, .message-item strong { font-size: 14px; }
+.message-item .body { font-size: 13px; }
+.stat-tile strong { font-size: 34px; }
+.stat-tile span { font-size: 9px; }
+.table th { font-size: 10px; }
+.table td { font-size: 13px; }
+.table .num { font-size: 12px; }
+.ticket-code-slot .ticket-code, .codebox { font-size: 11px; }
+.toast { font-size: 13px; }
+.empty { font-size: 14px; }
+.panel { overflow-x: auto; }
+
+/* 登录页放大 */
+.login-shell { grid-template-columns: minmax(0, 1.05fr) minmax(480px, .95fr); }
+.login-art { padding: 56px 64px; }
+.login-art h1 { font-size: clamp(48px, 5vw, 76px); line-height: 1.04; }
+.login-art .lede { font-size: 15px; }
+.login-ticket { max-width: 620px; grid-template-columns: 100px 1fr; --stub: 100px; min-height: 196px; }
+.login-ticket .body { padding: 20px 22px; gap: 10px; }
+.login-ticket h2 { font-size: 32px; }
+.login-ticket .meta { font-size: 12px; }
+.login-panel { padding: 48px; }
+.auth-card { max-width: 500px; padding: 34px; }
+.auth-card h2 { font-size: 36px; }
+.tabs button { font-size: 16px; padding: 12px 16px; }
+.auth-card .field label { font-size: 11px; }
+.auth-card .hint, .auth-card .notice { font-size: 12px; }
+.auth-card .form-actions .mono { font-size: 11px; }
+
 /* 深色（检票页/夜间现场） */
 body.dark .panel, body.dark .record, body.dark .session-card, body.dark .stat-tile,
 body.dark .auth-card, body.dark .empty, body.dark .toast { background: #191919; border-color: #3A3A3A; }
