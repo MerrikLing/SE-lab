@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行时数据与备份不提交
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.log
