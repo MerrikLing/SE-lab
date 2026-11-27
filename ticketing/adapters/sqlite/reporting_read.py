@@ -136,13 +136,21 @@ class SqliteReportingReadPort:
             """,
             (to_iso(from_at), to_iso(to_at)),
         ).fetchone()[0]
+        effective = self._conn.execute(
+            """
+            SELECT COUNT(*) FROM registration
+             WHERE created_at >= ? AND created_at <= ?
+               AND status IN ('registered','checked_in','absent')
+            """,
+            (to_iso(from_at), to_iso(to_at)),
+        ).fetchone()[0]
         return PlatformStats(
             from_at=from_at,
             to_at=to_at,
             activities=activities,
             registrations=registrations,
             checked_in=checked_in,
-            participation_rate=self._rate.compute(checked_in, registrations),
+            participation_rate=self._rate.compute(checked_in, effective),
         )
 
     def _counts(self, session_id: EventSessionId) -> dict[str, int]:

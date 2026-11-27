@@ -129,6 +129,19 @@ class ReportingServiceTest(RegistrationTestBase):
         self.assertEqual((event_stats.total_booked, event_stats.total_checked_in), (2, 1))
         self.assertEqual(event_stats.participation_rate, Decimal("0.50"))
 
+    def test_platform_rate_excludes_cancelled_registrations(self) -> None:
+        self.check_in("alice")
+        bob = self.users.find_user_by_account("bob")
+        registration = self.registrations.find_active(self.session.id, bob.id)
+        self.service.cancel(registration.id, self.actor_for(bob), NOW)
+
+        stats = self.reporting.platform_stats(
+            NOW - timedelta(hours=1), NOW + timedelta(hours=1), self.admin_actor
+        )
+
+        self.assertEqual((stats.registrations, stats.checked_in), (2, 1))
+        self.assertEqual(stats.participation_rate, Decimal("1.00"))
+
     def test_platform_stats_requires_admin(self) -> None:
         stats = self.reporting.platform_stats(
             NOW - timedelta(hours=1), NOW + timedelta(hours=1), self.admin_actor
