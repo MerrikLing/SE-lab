@@ -232,6 +232,7 @@ class IdempotencyRecord:
 class SaleWindow:
     event_id: EventId
     sale_start_at: datetime
+    event_title: str = ""
 
 
 @dataclass(frozen=True, slots=True)

@@ -225,4 +225,19 @@ CREATE TABLE IF NOT EXISTS favorite (
 
 CREATE INDEX IF NOT EXISTS idx_favorite_event ON favorite(event_id);
 
+CREATE TABLE IF NOT EXISTS notification_message (
+  id           TEXT PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES app_user(id),
+  type         TEXT NOT NULL,
+  event_id     TEXT,
+  payload_json TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  read_at      TEXT,
+  dedupe_key   TEXT NOT NULL,
+  UNIQUE (user_id, type, dedupe_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_notification_user
+  ON notification_message(user_id, created_at);
+
 PRAGMA user_version = 1;

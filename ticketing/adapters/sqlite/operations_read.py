@@ -46,7 +46,7 @@ class SqliteOperationsReadPort:
     ) -> list[SaleWindow]:
         rows = self._conn.execute(
             """
-            SELECT id, sale_start_at FROM event
+            SELECT id, sale_start_at, title FROM event
              WHERE status = 'published' AND visibility = 'listed'
                AND sale_start_at > ? AND sale_start_at <= ?
             """,
@@ -56,6 +56,7 @@ class SqliteOperationsReadPort:
             SaleWindow(
                 event_id=EventId(row["id"]),
                 sale_start_at=from_iso(row["sale_start_at"]),
+                event_title=row["title"],
             )
             for row in rows
         ]
