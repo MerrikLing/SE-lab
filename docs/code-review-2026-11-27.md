@@ -31,7 +31,7 @@
 | 1 | REQ-022 备份失败告警并重试 | 备份失败只返回 `JobReport`，调度器不检查；无重试 | 备份立即重试一次；调度器检查 `JobReport.failed` 并记录错误日志 |
 | 2 | REQ-016 报名/候补/递补审计 | 自动递补无审计；报名成功只记条数 | 递补写 `registration:promote`；报名成功审计记录逐人 outcome |
 | 3 | REQ-008 释放名额后自动递补 | 仅票种配额上调触发递补；容量上调不触发 | `update_session` 容量增加时调用 `promote_available` |
-| 4 | REQ-011 二维码签到 | 后端签名/验签完整；Web 只显示文本票证码，无 QR 图形/摄像头扫码 | **部分实现**：检票页支持粘贴/扫码枪输入；QR 图形渲染与浏览器扫码仍缺失 |
+| 4 | REQ-011 二维码签到 | 后端签名/验签完整；Web 只显示文本票证码，无 QR 图形/摄像头扫码 | **按用户决定不实现图形/摄像头**：保留 `TicketPresentation.render` / `attachScanner` seam；当前文本票证码 + 粘贴/扫码枪（见 ADR 0005） |
 | 5 | REQ-016 日志含操作人角色/IP | 认证未带 IP；多角色用户 `actor_role` 为空 | `authenticate` 接收 IP 写入 ActorContext；审计按 admin > organizer > inspector > participant 选主角色；HTTP 测试覆盖 |
 | 6 | REQ-003 已发布活动修改场次/容量/时间/地点回待审 | 场次时间/地点修改漏判；容量已判 | `EventSnapshot` 增加场次地点；结构性变更前同步派生起止时间再比较；测试覆盖 |
 | 7 | REQ-014 参与率分母排除取消/失效 | 平台统计把全部报名计入分母 | 平台参与率分母改为 `registered/checked_in/absent`；测试覆盖 |
@@ -54,5 +54,5 @@
 ## 后续建议（按优先级）
 
 1. 将 Web 的只读视图收敛为 application query DTO/端口，并按角色拆分 `handlers.py`。
-2. 增加 QR 图形渲染（可 vendor 一个小型编码器）或明确接受“文本票证码 + 扫码枪”原型口径。
-3. 去重 catalog 测试 fixture，统一 `_dt` 命名，按需清理未读审计上下文字段。
+2. 去重 catalog 测试 fixture，统一 `_dt` 命名，按需清理未读审计上下文字段。
+3. QR 图形/摄像头扫码不实现：已按用户决定保留前端 seam（ADR 0005），当前使用文本票证码 + 粘贴/扫码枪。

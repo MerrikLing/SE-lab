@@ -31,7 +31,7 @@
             </div>
             <div class="row gap6">${App.statusStamp(item.status)} ${App.statusStamp(item.payment_status)}</div>
           </div>
-          <div class="codebox hidden" data-code></div>
+          <div class="ticket-code-slot hidden" data-code></div>
         </div>
         <div class="actions">
           <a class="btn btn-sm btn-ghost" href="/event.html?id=${encodeURIComponent(item.event_id)}">活动详情</a>
@@ -52,7 +52,7 @@
         const box = card.querySelector("[data-code]");
         try {
           const ticket = await App.api(`/api/registrations/${encodeURIComponent(button.dataset.ticket)}/ticket`);
-          box.textContent = ticket.code;
+          App.TicketPresentation.render(box, ticket.code);
           box.classList.remove("hidden");
           App.toast("票证已生成，出示给检票员扫码。", "success");
         } catch (error) {

@@ -131,3 +131,4 @@ python -m ticketing job backup     # 每日备份
 - 活动取消在单个事务内同步处理全部报名；超过 5000 条只记录性能告警（设计已声明）。
 - 管理员只能审核/下架/治理，不能代组织者编辑活动内容。
 - 失败审计在 Web 边界、事务回滚后独立写入；成功审计与业务同事务（fail-closed）。
+- 二维码签到：后端 HMAC 签名/验签完整；Web 当前展示文本票证码并接受粘贴/扫码枪输入。QR 图形与摄像头扫码按约定不实现，前端预留 `TicketPresentation.render` / `attachScanner` 接口，后端 `QrCodec` 端口不变。

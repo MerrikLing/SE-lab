@@ -258,9 +258,35 @@
     return data;
   }
 
+  /*
+   * 票证呈现/扫码输入 seam：
+   * - 当前实现：文本票证码 + 粘贴/扫码枪键盘输入。
+   * - 未来接入 QR 图形或摄像头扫码时，只替换这两个方法，页面无需修改。
+   */
+  const TicketPresentation = {
+    render(container, code, options = {}) {
+      if (!container) return;
+      container.replaceChildren();
+      const node = document.createElement("div");
+      node.className = "ticket-code";
+      node.textContent = String(code);
+      container.appendChild(node);
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = options.hint || "出示给检票员扫码，或直接输入票证码。";
+      container.appendChild(hint);
+      container.dataset.rendered = "text";
+    },
+    attachScanner(input) {
+      // 预留：未来可在此绑定摄像头/扫码组件；当前依赖粘贴或扫码枪的键盘输入。
+      if (input) input.dataset.scanner = "keyboard";
+    },
+  };
+
   window.App = {
     ApiError, api, clearAuth, hasToken, login, logout, download, me, requireAuth, mount,
     escape, fmtDateTime, fmtDate, money, statusStamp, toast, handleError,
-    onSubmit, newKey, query, ROLE_LABELS,
+    onSubmit, newKey, query, ROLE_LABELS, TicketPresentation,
   };
+  window.TicketPresentation = TicketPresentation;
 })();

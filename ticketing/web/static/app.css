@@ -83,6 +83,10 @@ a.link:hover { text-decoration: underline; }
 .ticket-option { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 11px; }
 .ticket-option .price { font-family: "Cascadia Mono", Consolas, monospace; }
 .codebox { border: 1px dashed var(--ink); background: var(--paper); padding: 12px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; word-break: break-all; line-height: 1.5; }
+.ticket-code-slot { margin-top: 10px; }
+.ticket-code-slot .ticket-code { border: 1px dashed var(--ink); background: var(--paper); padding: 12px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; word-break: break-all; line-height: 1.5; }
+.ticket-code-slot .hint { font-size: 9px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+body.dark .ticket-code-slot .ticket-code { background: #0F0F0F; border-color: #4A4A4A; color: var(--mint); }
 .meter-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .meter-row .meter { flex: 1; }
 

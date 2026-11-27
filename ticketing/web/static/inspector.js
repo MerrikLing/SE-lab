@@ -5,6 +5,10 @@
   const scanResult = document.getElementById("scan-result");
   const makeupResult = document.getElementById("makeup-result");
   const roster = document.getElementById("roster");
+  const codeInput = document.querySelector('#scan-form [name="code"]');
+  if (codeInput && window.App && App.TicketPresentation) {
+    App.TicketPresentation.attachScanner(codeInput);
+  }
 
   function outcomeText(outcome) {
     return {
