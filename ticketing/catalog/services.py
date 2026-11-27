@@ -5,25 +5,45 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any, Callable
 
+from ticketing.identity.domain import SessionAssignment
 from ticketing.identity.policies import AccessPolicy, default_access_rules
+from ticketing.identity.ports import AccessRepository, UserRepository
 from ticketing.shared.audit import new_audit_entry
 from ticketing.shared.context import AccessContext, ActorContext
-from ticketing.shared.errors import NotFoundError, ValidationError
+from ticketing.shared.errors import (
+    ConcurrencyConflict,
+    NotFoundError,
+    ValidationError,
+)
 from ticketing.shared.ports import AuditPort
 from ticketing.shared.types import (
     Action,
     EventId,
     EventSessionId,
     EventStatus,
+    Role,
     TicketTypeId,
+    UserId,
     Visibility,
 )
 
 from .domain import Event, EventPatch, EventSession, EventSnapshot, TicketType
-from .dto import CreateEventCommand
+from .dto import (
+    CreateEventCommand,
+    SessionDraft,
+    TicketTypeDraft,
+    UpdateSessionCommand,
+    UpdateTicketTypeCommand,
+)
 from .policies import EditReviewPolicy, ensure_publishable
-from .ports import EventRepository, EventSessionRepository
+from .ports import (
+    EventRepository,
+    EventSessionRepository,
+    SeatInventoryPort,
+    WaitlistPromotionPort,
+)
 
 
 class EventAuthoringService:
@@ -74,7 +94,9 @@ class EventAuthoringService:
             revision=0,
             version=0,
         )
-        sessions = _build_sessions(event_id, cmd)
+        sessions = [
+            _build_session(event_id, draft, cmd.location) for draft in cmd.sessions
+        ]
         event.sync_derived(sessions)
 
         self._events.add(event)
@@ -185,34 +207,318 @@ def _validate_command(cmd: CreateEventCommand) -> None:
                 raise ValidationError("票种名额不能为负")
 
 
-def _build_sessions(event_id: EventId, cmd: CreateEventCommand) -> list[EventSession]:
-    sessions: list[EventSession] = []
-    for draft in cmd.sessions:
-        session_id = EventSessionId(uuid.uuid4().hex)
-        tickets = [
-            TicketType(
+class SessionManagementService:
+    def __init__(
+        self,
+        *,
+        events: EventRepository,
+        sessions: EventSessionRepository,
+        seats: SeatInventoryPort,
+        users: UserRepository,
+        access: AccessRepository,
+        audit: AuditPort,
+        promotion: WaitlistPromotionPort | None = None,
+        access_policy: AccessPolicy | None = None,
+        review_policy: EditReviewPolicy | None = None,
+    ) -> None:
+        self._events = events
+        self._sessions = sessions
+        self._seats = seats
+        self._users = users
+        self._access_repo = access
+        self._audit = audit
+        self._promotion = promotion
+        self._access = access_policy or AccessPolicy(default_access_rules())
+        self._review = review_policy or EditReviewPolicy()
+
+    def add_session(
+        self, event_id: EventId, draft: SessionDraft, actor: ActorContext, now: datetime
+    ) -> EventSession:
+        def mutate(event: Event, sessions: list[EventSession]) -> EventSession:
+            session = _build_session(event.id, draft, event.location)
+            self._sessions.add(session)
+            sessions.append(session)
+            return session
+
+        return self._apply_structural_change(event_id, actor, now, mutate)
+
+    def update_session(
+        self,
+        session_id: EventSessionId,
+        cmd: UpdateSessionCommand,
+        actor: ActorContext,
+        now: datetime,
+    ) -> EventSession:
+        loaded = self._require_session(session_id)
+
+        def mutate(_event: Event, sessions: list[EventSession]) -> EventSession:
+            session = _find_session(sessions, session_id)
+            if cmd.capacity is not None and cmd.capacity != session.capacity:
+                session.assert_capacity_allows(cmd.capacity, session.booked_count)
+                if not self._seats.resize(session.id, cmd.capacity):
+                    raise ConcurrencyConflict("容量更新冲突，请重试")
+                session.capacity = cmd.capacity
+            if cmd.start_at is not None:
+                session.start_at = cmd.start_at
+            if cmd.end_at is not None:
+                session.end_at = cmd.end_at
+            if cmd.location is not None:
+                session.location = cmd.location.strip() or session.location
+            if session.start_at >= session.end_at:
+                raise ValidationError("场次开始时间必须早于结束时间")
+            self._sessions.save_metadata(session)
+            return session
+
+        return self._apply_structural_change(loaded.event_id, actor, now, mutate)
+
+    def remove_session(
+        self, session_id: EventSessionId, actor: ActorContext, now: datetime
+    ) -> None:
+        loaded = self._require_session(session_id)
+        snapshot = self._seats.snapshot(session_id)
+        if snapshot.booked > 0 or snapshot.waitlist_count > 0:
+            raise ValidationError("场次已有报名或候补，不能删除")
+
+        def mutate(_event: Event, sessions: list[EventSession]) -> None:
+            self._sessions.remove(session_id)
+            sessions.remove(_find_session(sessions, session_id))
+
+        self._apply_structural_change(loaded.event_id, actor, now, mutate)
+
+    def add_ticket_type(
+        self,
+        session_id: EventSessionId,
+        draft: TicketTypeDraft,
+        actor: ActorContext,
+        now: datetime,
+    ) -> TicketType:
+        loaded = self._require_session(session_id)
+        _validate_ticket(draft.name, draft.price, draft.quota)
+
+        def mutate(_event: Event, sessions: list[EventSession]) -> TicketType:
+            session = _find_session(sessions, session_id)
+            ticket = TicketType(
                 id=TicketTypeId(uuid.uuid4().hex),
                 session_id=session_id,
-                name=ticket.name.strip(),
-                price=Decimal(ticket.price),
-                quota=ticket.quota,
+                name=draft.name.strip(),
+                price=Decimal(draft.price),
+                quota=draft.quota,
                 sold_count=0,
             )
-            for ticket in draft.ticket_types
-        ]
-        sessions.append(
-            EventSession(
-                id=session_id,
-                event_id=event_id,
-                start_at=draft.start_at,
-                end_at=draft.end_at,
-                location=draft.location.strip() or cmd.location.strip(),
-                capacity=draft.capacity,
-                booked_count=0,
-                next_waitlist_no=0,
-                settled_at=None,
-                ticket_types=tickets,
-                version=0,
+            session.ticket_types.append(ticket)
+            self._sessions.save_metadata(session)
+            return ticket
+
+        return self._apply_structural_change(loaded.event_id, actor, now, mutate)
+
+    def update_ticket_type(
+        self,
+        session_id: EventSessionId,
+        ticket_type_id: TicketTypeId,
+        cmd: UpdateTicketTypeCommand,
+        actor: ActorContext,
+        now: datetime,
+    ) -> TicketType:
+        loaded = self._require_session(session_id)
+
+        def mutate(_event: Event, sessions: list[EventSession]) -> TicketType:
+            session = _find_session(sessions, session_id)
+            ticket = session.find_ticket_type(ticket_type_id)
+            if ticket is None:
+                raise NotFoundError("票种不存在")
+            old_quota = ticket.quota
+            if cmd.name is not None:
+                ticket.name = cmd.name.strip() or ticket.name
+            if cmd.price is not None:
+                if cmd.price < 0:
+                    raise ValidationError("票价不能为负")
+                ticket.price = cmd.price
+            if cmd.quota is not None:
+                if cmd.quota < ticket.sold_count:
+                    raise ValidationError("票种名额不得小于已售数")
+                ticket.quota = cmd.quota
+            self._sessions.save_metadata(session)
+            if ticket.quota > old_quota and self._promotion is not None:
+                self._promotion.promote_available(session_id, now)
+            return ticket
+
+        return self._apply_structural_change(loaded.event_id, actor, now, mutate)
+
+    def remove_ticket_type(
+        self,
+        session_id: EventSessionId,
+        ticket_type_id: TicketTypeId,
+        actor: ActorContext,
+        now: datetime,
+    ) -> None:
+        loaded = self._require_session(session_id)
+
+        def mutate(_event: Event, sessions: list[EventSession]) -> None:
+            session = _find_session(sessions, session_id)
+            ticket = session.find_ticket_type(ticket_type_id)
+            if ticket is None:
+                raise NotFoundError("票种不存在")
+            if ticket.sold_count > 0:
+                raise ValidationError("已售出票种不能删除")
+            session.ticket_types.remove(ticket)
+            self._sessions.remove_ticket_type(ticket_type_id)
+
+        self._apply_structural_change(loaded.event_id, actor, now, mutate)
+
+    def assign_inspector(
+        self,
+        session_id: EventSessionId,
+        inspector_id: UserId,
+        actor: ActorContext,
+        now: datetime,
+    ) -> None:
+        self._require_session_for(actor, session_id, Action.ASSIGN_INSPECTOR)
+        inspector = self._users.get_user(inspector_id)
+        if inspector is None or not inspector.has_role(Role.INSPECTOR):
+            raise ValidationError("只能分配检票员角色")
+        self._access_repo.add_assignment(
+            SessionAssignment(
+                session_id=session_id,
+                inspector_id=inspector_id,
+                assigned_by=actor.user_id,
+                assigned_at=now,
             )
         )
-    return sessions
+        self._audit.record_success(
+            new_audit_entry(
+                action="inspector:assign",
+                actor=actor,
+                target_type="event_session",
+                target_id=str(session_id),
+                after={"inspector_id": str(inspector_id)},
+                now=now,
+            )
+        )
+
+    def revoke_inspector(
+        self,
+        session_id: EventSessionId,
+        inspector_id: UserId,
+        actor: ActorContext,
+        now: datetime,
+    ) -> None:
+        self._require_session_for(actor, session_id, Action.ASSIGN_INSPECTOR)
+        self._access_repo.remove_assignment(session_id, inspector_id, now)
+        self._audit.record_success(
+            new_audit_entry(
+                action="inspector:revoke",
+                actor=actor,
+                target_type="event_session",
+                target_id=str(session_id),
+                before={"inspector_id": str(inspector_id)},
+                now=now,
+            )
+        )
+
+    def _require_session(self, session_id: EventSessionId) -> EventSession:
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise NotFoundError("场次不存在")
+        return session
+
+    def _require_session_for(
+        self, actor: ActorContext, session_id: EventSessionId, action: Action
+    ) -> EventSession:
+        session = self._require_session(session_id)
+        event = self._events.get(session.event_id)
+        if event is None:
+            raise NotFoundError("活动不存在")
+        self._access.require(
+            AccessContext(
+                actor=actor, owner_id=event.organizer_id, session_id=session_id
+            ),
+            action,
+        )
+        return session
+
+    def _apply_structural_change(
+        self,
+        event_id: EventId,
+        actor: ActorContext,
+        now: datetime,
+        mutate: Callable[[Event, list[EventSession]], Any],
+    ) -> Any:
+        event = self._events.get(event_id)
+        if event is None:
+            raise NotFoundError("活动不存在")
+        self._access.require(
+            AccessContext(actor=actor, owner_id=event.organizer_id), Action.EVENT_EDIT
+        )
+        sessions = list(self._sessions.list_by_event(event_id))
+        before = EventSnapshot.from_event(event, sessions)
+        result = mutate(event, sessions)
+        after = EventSnapshot.from_event(event, sessions)
+        if (
+            event.status is EventStatus.PUBLISHED
+            and self._review.classify(before, after)
+        ):
+            event.withdraw_for_review(now)
+        event.sync_derived(sessions)
+        self._events.save(event)
+        self._events.save_derived(
+            event.id, event.start_at, event.end_at, event.min_price, now
+        )
+        self._audit.record_success(
+            new_audit_entry(
+                action="event:structure",
+                actor=actor,
+                target_type="event",
+                target_id=str(event.id),
+                after={"status": event.status.value},
+                now=now,
+            )
+        )
+        return result
+
+
+def _find_session(
+    sessions: list[EventSession], session_id: EventSessionId
+) -> EventSession:
+    for session in sessions:
+        if session.id == session_id:
+            return session
+    raise NotFoundError("场次不存在")
+
+
+def _validate_ticket(name: str, price: Decimal, quota: int) -> None:
+    if not name.strip():
+        raise ValidationError("票种名称不能为空")
+    if price < 0:
+        raise ValidationError("票价不能为负")
+    if quota < 0:
+        raise ValidationError("票种名额不能为负")
+
+
+def _build_session(
+    event_id: EventId, draft: SessionDraft, fallback_location: str
+) -> EventSession:
+    session_id = EventSessionId(uuid.uuid4().hex)
+    tickets = [
+        TicketType(
+            id=TicketTypeId(uuid.uuid4().hex),
+            session_id=session_id,
+            name=ticket.name.strip(),
+            price=Decimal(ticket.price),
+            quota=ticket.quota,
+            sold_count=0,
+        )
+        for ticket in draft.ticket_types
+    ]
+    return EventSession(
+        id=session_id,
+        event_id=event_id,
+        start_at=draft.start_at,
+        end_at=draft.end_at,
+        location=draft.location.strip() or fallback_location.strip(),
+        capacity=draft.capacity,
+        booked_count=0,
+        next_waitlist_no=0,
+        settled_at=None,
+        ticket_types=tickets,
+        version=0,
+    )

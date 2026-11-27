@@ -34,3 +34,18 @@ class CreateEventCommand:
     registration_deadline: datetime
     sessions: tuple[SessionDraft, ...]
     now: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateSessionCommand:
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    location: str | None = None
+    capacity: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateTicketTypeCommand:
+    name: str | None = None
+    price: Decimal | None = None
+    quota: int | None = None

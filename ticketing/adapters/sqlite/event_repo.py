@@ -213,23 +213,19 @@ class SqliteEventSessionRepository:
             )
 
     def save_metadata(self, session: EventSession) -> None:
-        cursor = self._conn.execute(
+        self._conn.execute(
             """
             UPDATE event_session
-               SET start_at = ?, end_at = ?, location = ?, version = version + 1
-             WHERE id = ? AND version = ?
+               SET start_at = ?, end_at = ?, location = ?
+             WHERE id = ?
             """,
             (
                 to_iso(session.start_at),
                 to_iso(session.end_at),
                 session.location,
                 str(session.id),
-                session.version,
             ),
         )
-        if cursor.rowcount != 1:
-            raise ConcurrencyConflict("场次数据已被其他操作修改")
-        session.version += 1
 
         for ticket in session.ticket_types:
             self._conn.execute(
@@ -250,6 +246,14 @@ class SqliteEventSessionRepository:
                     ticket.sold_count,
                 ),
             )
+
+    def remove(self, session_id: EventSessionId) -> None:
+        self._conn.execute(
+            "DELETE FROM ticket_type WHERE session_id = ?", (str(session_id),)
+        )
+        self._conn.execute(
+            "DELETE FROM event_session WHERE id = ?", (str(session_id),)
+        )
 
     def remove_ticket_type(self, ticket_type_id: TicketTypeId) -> None:
         self._conn.execute(
