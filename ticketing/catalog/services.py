@@ -12,12 +12,13 @@ from ticketing.identity.policies import AccessPolicy, default_access_rules
 from ticketing.identity.ports import AccessRepository, UserRepository
 from ticketing.shared.audit import new_audit_entry
 from ticketing.shared.context import AccessContext, ActorContext
+from ticketing.shared.dto import DomainEvent, Page, PageRequest
 from ticketing.shared.errors import (
     ConcurrencyConflict,
     NotFoundError,
     ValidationError,
 )
-from ticketing.shared.ports import AuditPort
+from ticketing.shared.ports import AuditPort, OutboxPort
 from ticketing.shared.types import (
     Action,
     EventId,
@@ -205,6 +206,138 @@ def _validate_command(cmd: CreateEventCommand) -> None:
                 raise ValidationError("票价不能为负")
             if ticket.quota < 0:
                 raise ValidationError("票种名额不能为负")
+
+
+class EventReviewService:
+    def __init__(
+        self,
+        *,
+        events: EventRepository,
+        audit: AuditPort,
+        outbox: OutboxPort,
+        access_policy: AccessPolicy | None = None,
+    ) -> None:
+        self._events = events
+        self._audit = audit
+        self._outbox = outbox
+        self._access = access_policy or AccessPolicy(default_access_rules())
+
+    def list_pending(
+        self, actor: ActorContext, page: PageRequest
+    ) -> Page[Event]:
+        self._access.require(AccessContext(actor=actor), Action.EVENT_REVIEW)
+        return self._events.list_by_status(EventStatus.PENDING_REVIEW, page)
+
+    def approve(
+        self, event_id: EventId, comment: str | None, actor: ActorContext, now: datetime
+    ) -> Event:
+        self._access.require(AccessContext(actor=actor), Action.EVENT_REVIEW)
+        event = self._load(event_id)
+        event.approve(actor.user_id, comment, now)
+        self._events.save(event)
+        self._outbox.enqueue(
+            _review_event(event, approved=True, comment=comment or "", now=now)
+        )
+        self._audit.record_success(
+            new_audit_entry(
+                action="event:review",
+                actor=actor,
+                target_type="event",
+                target_id=str(event.id),
+                before={"status": EventStatus.PENDING_REVIEW.value},
+                after={"status": event.status.value, "comment": comment or ""},
+                now=now,
+            )
+        )
+        return event
+
+    def reject(
+        self, event_id: EventId, comment: str, actor: ActorContext, now: datetime
+    ) -> Event:
+        self._access.require(AccessContext(actor=actor), Action.EVENT_REVIEW)
+        event = self._load(event_id)
+        event.reject(actor.user_id, comment, now)
+        self._events.save(event)
+        self._outbox.enqueue(
+            _review_event(event, approved=False, comment=comment, now=now)
+        )
+        self._audit.record_success(
+            new_audit_entry(
+                action="event:review",
+                actor=actor,
+                target_type="event",
+                target_id=str(event.id),
+                before={"status": EventStatus.PENDING_REVIEW.value},
+                after={"status": event.status.value, "comment": comment},
+                now=now,
+            )
+        )
+        return event
+
+    def unlist(
+        self, event_id: EventId, reason: str, actor: ActorContext, now: datetime
+    ) -> Event:
+        self._access.require(AccessContext(actor=actor), Action.EVENT_UNLIST)
+        if not reason.strip():
+            raise ValidationError("下架必须填写理由")
+        event = self._load(event_id)
+        before = event.visibility.value
+        event.unlist(reason.strip(), actor.user_id, now)
+        self._events.save(event)
+        self._audit.record_success(
+            new_audit_entry(
+                action="event:unlist",
+                actor=actor,
+                target_type="event",
+                target_id=str(event.id),
+                before={"visibility": before},
+                after={"visibility": event.visibility.value, "reason": reason.strip()},
+                now=now,
+            )
+        )
+        return event
+
+    def relist(self, event_id: EventId, actor: ActorContext, now: datetime) -> Event:
+        self._access.require(AccessContext(actor=actor), Action.EVENT_UNLIST)
+        event = self._load(event_id)
+        before = event.visibility.value
+        event.relist(actor.user_id, now)
+        self._events.save(event)
+        self._audit.record_success(
+            new_audit_entry(
+                action="event:relist",
+                actor=actor,
+                target_type="event",
+                target_id=str(event.id),
+                before={"visibility": before},
+                after={"visibility": event.visibility.value},
+                now=now,
+            )
+        )
+        return event
+
+    def _load(self, event_id: EventId) -> Event:
+        event = self._events.get(event_id)
+        if event is None:
+            raise NotFoundError("活动不存在")
+        return event
+
+
+def _review_event(
+    event: Event, *, approved: bool, comment: str, now: datetime
+) -> DomainEvent:
+    return DomainEvent(
+        event_type="ReviewDecided",
+        occurred_at=now,
+        payload={
+            "event_id": str(event.id),
+            "event_title": event.title,
+            "organizer_id": str(event.organizer_id),
+            "approved": "true" if approved else "false",
+            "comment": comment,
+            "revision": str(event.revision),
+        },
+    )
 
 
 class SessionManagementService:

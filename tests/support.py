@@ -26,6 +26,23 @@ NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 PASSWORD = "passw0rd"
 
 
+class RecordingOutbox:
+    def __init__(self) -> None:
+        self.events: list = []
+
+    def enqueue(self, event) -> None:
+        self.events.append(event)
+
+    def fetch_pending(self, limit, now):
+        return []
+
+    def mark_published(self, outbox_id, now) -> None:
+        pass
+
+    def mark_failed(self, outbox_id, error, next_at) -> None:
+        pass
+
+
 class ServiceTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
