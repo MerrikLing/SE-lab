@@ -180,8 +180,8 @@ class SqliteEventSessionRepository:
             """
             INSERT INTO event_session
               (id, event_id, start_at, end_at, location, capacity,
-               booked_count, next_waitlist_no, settled_at, version)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               settled_at, version)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 str(session.id),
@@ -190,8 +190,6 @@ class SqliteEventSessionRepository:
                 to_iso(session.end_at),
                 session.location,
                 session.capacity,
-                session.booked_count,
-                session.next_waitlist_no,
                 _dt(session.settled_at),
                 session.version,
             ),
@@ -199,8 +197,8 @@ class SqliteEventSessionRepository:
         for ticket in session.ticket_types:
             self._conn.execute(
                 """
-                INSERT INTO ticket_type (id, session_id, name, price, quota, sold_count)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO ticket_type (id, session_id, name, price, quota)
+                VALUES (?, ?, ?, ?, ?)
                 """,
                 (
                     str(ticket.id),
@@ -208,7 +206,6 @@ class SqliteEventSessionRepository:
                     ticket.name,
                     _price(ticket.price),
                     ticket.quota,
-                    ticket.sold_count,
                 ),
             )
 
@@ -230,8 +227,8 @@ class SqliteEventSessionRepository:
         for ticket in session.ticket_types:
             self._conn.execute(
                 """
-                INSERT INTO ticket_type (id, session_id, name, price, quota, sold_count)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO ticket_type (id, session_id, name, price, quota)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                   name = excluded.name,
                   price = excluded.price,
@@ -243,7 +240,6 @@ class SqliteEventSessionRepository:
                     ticket.name,
                     _price(ticket.price),
                     ticket.quota,
-                    ticket.sold_count,
                 ),
             )
 

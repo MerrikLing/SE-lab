@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol, Sequence
 
+from .audit import AuditEntry
 from .context import ActorContext
 from .dto import (
     AuditFilter,
@@ -27,9 +28,6 @@ from .dto import (
 from .types import EventId, EventSessionId, ExportScope, UserId
 
 if TYPE_CHECKING:
-    from ticketing.audit.domain import AuditEntry
-    from ticketing.notification.domain import NotificationMessage
-
     from .dto import EventStats
 
 
@@ -60,7 +58,7 @@ class PaymentGateway(Protocol):
 
 
 class NotificationSender(Protocol):
-    def send(self, message: "NotificationMessage") -> None: ...
+    def send(self, message: object) -> None: ...
 
 
 class RosterExporter(Protocol):
@@ -90,12 +88,12 @@ class IdempotencyStore(Protocol):
 
 
 class AuditPort(Protocol):
-    def record_success(self, entry: "AuditEntry") -> None: ...
-    def record_failure(self, entry: "AuditEntry") -> None: ...
+    def record_success(self, entry: AuditEntry) -> None: ...
+    def record_failure(self, entry: AuditEntry) -> None: ...
 
 
 class AuditQueryPort(Protocol):
-    def query(self, flt: AuditFilter, actor: ActorContext) -> Page["AuditEntry"]: ...
+    def query(self, flt: AuditFilter, actor: ActorContext) -> Page[AuditEntry]: ...
 
 
 class OperationsReadPort(Protocol):
