@@ -133,4 +133,58 @@ CREATE TABLE IF NOT EXISTS ticket_type (
 
 CREATE INDEX IF NOT EXISTS idx_ticket_session ON ticket_type(session_id);
 
+CREATE TABLE IF NOT EXISTS registration (
+  id              TEXT PRIMARY KEY,
+  event_id        TEXT NOT NULL REFERENCES event(id),
+  session_id      TEXT NOT NULL REFERENCES event_session(id),
+  ticket_type_id  TEXT NOT NULL REFERENCES ticket_type(id),
+  participant_id  TEXT NOT NULL REFERENCES app_user(id),
+  purchaser_id    TEXT NOT NULL REFERENCES app_user(id),
+  status          TEXT NOT NULL,
+  waitlist_no     INTEGER,
+  seat_no         INTEGER,
+  payment_status  TEXT NOT NULL,
+  payment_ref     TEXT NOT NULL,
+  qr_nonce        TEXT NOT NULL,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL,
+  version         INTEGER NOT NULL DEFAULT 0,
+  CHECK (status IN ('waitlisted','registered','checked_in','absent','cancelled','invalidated')),
+  CHECK (payment_status IN ('paid','refunded'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_registration_session_status ON registration(session_id, status);
+CREATE INDEX IF NOT EXISTS idx_registration_participant ON registration(participant_id);
+CREATE INDEX IF NOT EXISTS idx_registration_purchaser ON registration(purchaser_id);
+CREATE INDEX IF NOT EXISTS idx_registration_event_status ON registration(event_id, status);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_active
+  ON registration(session_id, participant_id)
+  WHERE status IN ('waitlisted','registered','checked_in','absent');
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_waitlist
+  ON registration(session_id, waitlist_no)
+  WHERE waitlist_no IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS check_in (
+  id              TEXT PRIMARY KEY,
+  registration_id TEXT NOT NULL UNIQUE REFERENCES registration(id),
+  inspector_id    TEXT NOT NULL REFERENCES app_user(id),
+  checked_in_at   TEXT NOT NULL,
+  method          TEXT NOT NULL,
+  note            TEXT
+);
+
+CREATE TABLE IF NOT EXISTS idempotency_record (
+  actor_id     TEXT NOT NULL REFERENCES app_user(id),
+  scope        TEXT NOT NULL,
+  key          TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  status       TEXT NOT NULL,
+  result_json  TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  PRIMARY KEY (actor_id, scope, key)
+);
+
 PRAGMA user_version = 1;
