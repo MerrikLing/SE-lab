@@ -221,6 +221,7 @@ class EventSnapshot:
     registration_deadline: datetime
     session_count: int
     capacities: tuple[int, ...]
+    session_locations: tuple[str, ...]
     ticket_prices: tuple[Decimal, ...]
 
     @classmethod
@@ -238,6 +239,9 @@ class EventSnapshot:
             registration_deadline=event.registration_deadline,
             session_count=len(sessions),
             capacities=tuple(sorted(session.capacity for session in sessions)),
+            session_locations=tuple(
+                sorted(session.location for session in sessions)
+            ),
             ticket_prices=tuple(
                 sorted(
                     ticket.price

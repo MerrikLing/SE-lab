@@ -509,6 +509,7 @@ class SessionManagementService:
 
         def mutate(_event: Event, sessions: list[EventSession]) -> EventSession:
             session = _find_session(sessions, session_id)
+            old_capacity = session.capacity
             if cmd.capacity is not None and cmd.capacity != session.capacity:
                 session.assert_capacity_allows(cmd.capacity, session.booked_count)
                 if not self._seats.resize(session.id, cmd.capacity):
@@ -523,6 +524,11 @@ class SessionManagementService:
             if session.start_at >= session.end_at:
                 raise ValidationError("场次开始时间必须早于结束时间")
             self._sessions.save_metadata(session)
+            if (
+                session.capacity > old_capacity
+                and self._promotion is not None
+            ):
+                self._promotion.promote_available(session.id, now)
             return session
 
         return self._apply_structural_change(loaded.event_id, actor, now, mutate)
@@ -706,15 +712,16 @@ class SessionManagementService:
             AccessContext(actor=actor, owner_id=event.organizer_id), Action.EVENT_EDIT
         )
         sessions = list(self._sessions.list_by_event(event_id))
+        event.sync_derived(sessions)
         before = EventSnapshot.from_event(event, sessions)
         result = mutate(event, sessions)
+        event.sync_derived(sessions)
         after = EventSnapshot.from_event(event, sessions)
         if (
             event.status is EventStatus.PUBLISHED
             and self._review.classify(before, after)
         ):
             event.withdraw_for_review(now)
-        event.sync_derived(sessions)
         self._events.save(event)
         self._events.save_derived(
             event.id, event.start_at, event.end_at, event.min_price, now

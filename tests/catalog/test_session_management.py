@@ -132,6 +132,34 @@ class SessionManagementServiceTest(ServiceTestCase):
                 NOW,
             )
 
+    def test_update_session_time_location_returns_published_to_review(self) -> None:
+        self.publish()
+
+        self.service.update_session(
+            self.session.id,
+            UpdateSessionCommand(
+                start_at=NOW + timedelta(hours=5),
+                end_at=NOW + timedelta(hours=7),
+                location="新厅",
+            ),
+            self.actor,
+            NOW,
+        )
+
+        self.assertEqual(
+            self.events.get(self.event.id).status, EventStatus.PENDING_REVIEW
+        )
+
+    def test_capacity_increase_triggers_promotion(self) -> None:
+        self.service.update_session(
+            self.session.id,
+            UpdateSessionCommand(capacity=12),
+            self.actor,
+            NOW,
+        )
+
+        self.assertEqual(self.promotion.calls[0][0], self.session.id)
+
     def test_update_ticket_price_returns_published_event_to_review(self) -> None:
         self.publish()
         ticket = self.sessions.get(self.session.id).ticket_types[0]

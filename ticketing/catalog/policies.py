@@ -80,6 +80,7 @@ class EditReviewPolicy:
         "registration_deadline",
         "session_count",
         "capacities",
+        "session_locations",
         "ticket_prices",
     )
 
