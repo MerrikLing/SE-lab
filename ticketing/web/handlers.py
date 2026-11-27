@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
-from ticketing.catalog.domain import EventPatch
+from ticketing.catalog.commands import EventPatch
 from ticketing.catalog.dto import (
     CreateEventCommand,
     SessionDraft,
@@ -13,7 +13,6 @@ from ticketing.catalog.dto import (
     UpdateSessionCommand,
     UpdateTicketTypeCommand,
 )
-from ticketing.identity.domain import User
 from ticketing.identity.dto import LoginCommand, RegisterUserCommand
 from ticketing.registration.dto import RegisterCommand
 from ticketing.shared.dto import AuditFilter, EventSearchCriteria, PageRequest, SortSpec
@@ -33,7 +32,7 @@ from ticketing.web.serialization import jsonable
 from ticketing.web.router import Router
 
 
-def _user_payload(user: User) -> dict:
+def _user_payload(user) -> dict:
     return {
         "user_id": str(user.id),
         "account": user.account,
@@ -263,6 +262,7 @@ def my_reports(req: Request):
 
 
 def _resolve_user(scope, value) -> UserId:
+
     text = str(value).strip()
     user = scope.users.find_user_by_account(text) or scope.users.get_user(
         UserId(text)

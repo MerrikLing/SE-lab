@@ -41,7 +41,8 @@ from ticketing.shared.types import (
     Visibility,
 )
 
-from .domain import Event, EventPatch, EventSession, EventSnapshot, TicketType
+from .commands import EventPatch
+from .domain import Event, EventSession, EventSnapshot, TicketType
 from .dto import (
     CancelEventResult,
     CreateEventCommand,

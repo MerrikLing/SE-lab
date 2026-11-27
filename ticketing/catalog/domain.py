@@ -17,6 +17,7 @@ from ticketing.shared.types import (
     Visibility,
 )
 
+from .commands import EventPatch
 from .policies import EventStateMachine
 
 
@@ -252,13 +253,3 @@ class EventSnapshot:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class EventPatch:
-    title: str | None = None
-    description: str | None = None
-    cover_url: str | None = None
-    location: str | None = None
-    start_at: datetime | None = None
-    end_at: datetime | None = None
-    sale_start_at: datetime | None = None
-    registration_deadline: datetime | None = None
