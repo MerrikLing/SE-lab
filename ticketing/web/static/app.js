@@ -155,6 +155,7 @@
       absent: ["已缺席", "warn"],
       invalidated: ["已失效", "muted"],
       pending: ["待处理", "warn"],
+      submitted: ["待审批", "warn"],
       approved: ["已通过", "ok"],
       rejected: ["已驳回", "muted"],
       dismissed: ["已驳回", "muted"],

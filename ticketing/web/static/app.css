@@ -20,7 +20,7 @@ a.link:hover { text-decoration: underline; }
   padding: 52px 60px; display: flex; flex-direction: column; gap: 20px;
   border-right: 1px solid var(--line);
 }
-.login-art h1 { font-size: clamp(52px, 6vw, 88px); margin: 6px 0 12px; }
+.login-art h1 { font-size: clamp(40px, 4.6vw, 64px); line-height: 1.06; letter-spacing: -1.5px; margin: 6px 0 12px; }
 .login-art .lede { max-width: 520px; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .login-ticket { margin-top: auto; display: grid; grid-template-columns: 92px 1fr; --stub: 92px; min-height: 168px; max-width: 560px; box-shadow: 5px 5px 0 var(--ink); }
 .login-ticket .body { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
@@ -47,7 +47,7 @@ a.link:hover { text-decoration: underline; }
 .page-head .counts { display: flex; gap: 18px; border-left: 1px solid var(--line); padding-left: 20px; }
 .page-head .counts strong { display: block; font-family: "Bahnschrift", "Microsoft YaHei UI", sans-serif; font-size: 36px; line-height: .9; color: var(--blue); letter-spacing: -1.5px; }
 .page-head .counts span { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8px; letter-spacing: 1.4px; color: var(--muted); }
-.filters { border-bottom: 1px solid var(--line); padding: 14px 0; display: grid; grid-template-columns: 1.4fr .9fr .9fr .9fr .7fr .7fr auto; gap: 10px; align-items: end; }
+.filters { border-bottom: 1px solid var(--line); padding: 14px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .filters .field label { letter-spacing: 1px; }
 .filters .btn { height: 36px; }
 
