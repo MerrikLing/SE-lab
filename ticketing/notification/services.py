@@ -63,7 +63,7 @@ class NotificationService:
                     title="开票提醒",
                     body=(
                         f"你收藏的《{window.event_title}》将于 "
-                        f"{window.sale_start_at.isoformat()} 开售。"
+                        f"{window.sale_start_at.strftime('%Y-%m-%d %H:%M UTC')} 开售。"
                     ),
                     dedupe_key=f"event:{window.event_id}:sale:{user_id}",
                     now=now,
