@@ -4,10 +4,17 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 
 from ticketing.composition import AppContext
 from ticketing.seed import ADMIN_PASSWORD, seed_demo
 from ticketing.web.server import make_server
+
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
 
 def _add_common(parser: argparse.ArgumentParser) -> None:
@@ -32,6 +39,7 @@ def _app(args) -> AppContext:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_stdio()
     parser = argparse.ArgumentParser(prog="ticketing")
     sub = parser.add_subparsers(dest="command", required=True)
 
