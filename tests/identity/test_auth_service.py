@@ -148,6 +148,17 @@ class AuthServiceTest(unittest.TestCase):
             self.service.authenticate(result.token, NOW + timedelta(minutes=55))
         )
 
+    def test_authenticate_carries_request_ip(self) -> None:
+        self.register()
+        result = self.login()
+
+        actor = self.service.authenticate(
+            result.token, NOW + timedelta(minutes=1), "10.0.0.7"
+        )
+
+        self.assertIsNotNone(actor)
+        self.assertEqual(actor.ip, "10.0.0.7")
+
     def test_logout_revokes_session(self) -> None:
         self.register()
         result = self.login()

@@ -35,6 +35,9 @@ class AuditEntry:
             raise ValidationError("审计日志必须有操作人或操作账号")
 
 
+_ROLE_PRIORITY = (Role.ADMIN, Role.ORGANIZER, Role.INSPECTOR, Role.PARTICIPANT)
+
+
 def new_audit_entry(
     *,
     action: str,
@@ -49,8 +52,8 @@ def new_audit_entry(
     result: AuditResult = AuditResult.SUCCESS,
 ) -> AuditEntry:
     role: Role | None = None
-    if actor is not None and len(actor.roles) == 1:
-        role = next(iter(actor.roles))
+    if actor is not None:
+        role = next((item for item in _ROLE_PRIORITY if item in actor.roles), None)
     return AuditEntry(
         id=uuid.uuid4().hex,
         at=now,

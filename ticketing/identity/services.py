@@ -135,7 +135,9 @@ class AuthService:
         )
         return LoginResult(user=user, actor=actor, token=token)
 
-    def authenticate(self, token: str, now: datetime) -> ActorContext | None:
+    def authenticate(
+        self, token: str, now: datetime, ip: str | None = None
+    ) -> ActorContext | None:
         session = self._tokens.resolve(token, now)
         if session is None or session.is_expired(now):
             if session is not None:
@@ -150,6 +152,7 @@ class AuthService:
             user_id=user.id,
             roles=frozenset(user.roles),
             auth_session_id=session.token_hash,
+            ip=ip,
         )
 
     def logout(self, token: str) -> None:

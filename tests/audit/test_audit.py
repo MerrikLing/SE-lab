@@ -54,6 +54,20 @@ class AuditEntryTest(unittest.TestCase):
         self.assertEqual(item.actor_role, Role.ADMIN)
         self.assertTrue(item.id)
 
+    def test_multi_role_actor_uses_primary_role(self) -> None:
+        actor = ActorContext(
+            user_id=UserId("u1"),
+            roles=frozenset({Role.PARTICIPANT, Role.ORGANIZER}),
+        )
+        item = new_audit_entry(
+            action="event:create",
+            actor=actor,
+            target_type="event",
+            target_id="e1",
+            now=NOW,
+        )
+        self.assertEqual(item.actor_role, Role.ORGANIZER)
+
 
 class AuditServiceTest(unittest.TestCase):
     def setUp(self) -> None:

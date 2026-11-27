@@ -107,7 +107,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             with self.server.app.open_scope() as auth_scope:  # type: ignore[attr-defined]
                 actor = auth_scope.auth.authenticate(
-                    token, self.server.app.now()  # type: ignore[attr-defined]
+                    token,
+                    self.server.app.now(),  # type: ignore[attr-defined]
+                    self.client_address[0],
                 )
             if actor is None:
                 self._send_json(
