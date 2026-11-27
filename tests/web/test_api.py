@@ -346,6 +346,20 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(status, 201, created)
         event_id = created["data"]["event_id"]
 
+        status, audit = self.call(
+            "GET",
+            f"/api/admin/audit?target_type=event&target_id={event_id}",
+            token=admin,
+        )
+        self.assertEqual(status, 200)
+        create_audit = next(
+            item
+            for item in audit["data"]["items"]
+            if item["action"] == "event:create"
+        )
+        self.assertEqual(create_audit["actor_role"], "organizer")
+        self.assertEqual(create_audit["ip"], "127.0.0.1")
+
         status, listed = self.call("GET", "/api/organizer/events", token=organizer)
         self.assertEqual(status, 200)
         self.assertIn(event_id, [item["event_id"] for item in listed["data"]])
