@@ -187,4 +187,42 @@ CREATE TABLE IF NOT EXISTS idempotency_record (
   PRIMARY KEY (actor_id, scope, key)
 );
 
+CREATE TABLE IF NOT EXISTS evaluation (
+  id             TEXT PRIMARY KEY,
+  event_id       TEXT NOT NULL REFERENCES event(id),
+  session_id     TEXT NOT NULL REFERENCES event_session(id),
+  participant_id TEXT NOT NULL REFERENCES app_user(id),
+  rating         INTEGER NOT NULL,
+  content        TEXT NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL,
+  UNIQUE (session_id, participant_id),
+  CHECK (rating BETWEEN 1 AND 5)
+);
+
+CREATE INDEX IF NOT EXISTS idx_evaluation_event ON evaluation(event_id);
+
+CREATE TABLE IF NOT EXISTS report (
+  id          TEXT PRIMARY KEY,
+  event_id    TEXT NOT NULL REFERENCES event(id),
+  reporter_id TEXT NOT NULL REFERENCES app_user(id),
+  reason      TEXT NOT NULL,
+  status      TEXT NOT NULL,
+  handled_by  TEXT REFERENCES app_user(id),
+  result_note TEXT,
+  created_at  TEXT NOT NULL,
+  handled_at  TEXT,
+  CHECK (status IN ('pending','dismissed','warned','unlisted'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_status ON report(status);
+
+CREATE TABLE IF NOT EXISTS favorite (
+  user_id    TEXT NOT NULL REFERENCES app_user(id),
+  event_id   TEXT NOT NULL REFERENCES event(id),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, event_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_favorite_event ON favorite(event_id);
+
 PRAGMA user_version = 1;
