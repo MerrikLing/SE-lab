@@ -6,6 +6,9 @@
 - 设计依据：[`design/顶层设计.md`](design/顶层设计.md)
 - UML 源文件：[`design/UML/`](design/UML/)
 - 实现与 UML 对照：[`docs/UML-实现对照.md`](docs/UML-实现对照.md)
+- 领域词汇：[`GLOSSARY.md`](GLOSSARY.md)
+- 关键取舍：[`docs/adr/`](docs/adr/)
+- 性能验收：[`docs/performance.md`](docs/performance.md)
 
 ## 快速开始
 
