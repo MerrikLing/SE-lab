@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Callable
 
 from ticketing.catalog.ports import EventSessionRepository
 from ticketing.identity.policies import AccessPolicy, default_access_rules
@@ -10,23 +11,27 @@ from ticketing.identity.ports import AccessRepository
 from ticketing.registration.policies import CheckInWindowPolicy
 from ticketing.registration.ports import RegistrationRepository
 from ticketing.shared.audit import new_audit_entry
-from ticketing.shared.context import AccessContext, ActorContext
+from ticketing.shared.context import SYSTEM_ACTOR, AccessContext, ActorContext
+from ticketing.shared.dto import JobReport
 from ticketing.shared.errors import (
     ConcurrencyConflict,
     InvalidTicket,
     NotFoundError,
     ValidationError,
 )
-from ticketing.shared.ports import AuditPort, QrCodec
+from ticketing.shared.ports import AuditPort, OperationsReadPort, QrCodec
 from ticketing.shared.types import (
     Action,
+    CancelReason,
     CheckInMethod,
     EventSessionId,
+    EventStatus,
     RegistrationId,
     RegistrationStatus,
 )
 
 from .dto import CheckInOutcome, CheckInResult
+from .ports import AttendanceScope
 
 
 class CheckInService:
@@ -160,6 +165,105 @@ class CheckInService:
             checked_in_at=check_in.checked_in_at,
             method=check_in.method,
         )
+
+
+class AttendanceJobService:
+    def __init__(
+        self,
+        *,
+        read: OperationsReadPort,
+        scope_factory: Callable[[], AttendanceScope],
+    ) -> None:
+        self._read = read
+        self._scope_factory = scope_factory
+
+    def settle_finished_sessions(self, now: datetime) -> JobReport:
+        success = 0
+        failed = 0
+        details: list[str] = []
+
+        for session_id in self._read.sessions_to_settle(now):
+            try:
+                with self._scope_factory() as scope:
+                    session = scope.sessions.get(session_id)
+                    if session is None or session.settled_at is not None:
+                        continue
+                    absent = 0
+                    cancelled = 0
+                    for registration in scope.registrations.list_by_session(
+                        session_id,
+                        (
+                            RegistrationStatus.REGISTERED,
+                            RegistrationStatus.WAITLISTED,
+                        ),
+                    ):
+                        if registration.status is RegistrationStatus.REGISTERED:
+                            registration.mark_absent(now)
+                            try:
+                                scope.registrations.save(registration)
+                                absent += 1
+                            except ConcurrencyConflict:
+                                fresh = scope.registrations.get(registration.id)
+                                if (
+                                    fresh is None
+                                    or fresh.status
+                                    is not RegistrationStatus.CHECKED_IN
+                                ):
+                                    raise
+                        elif registration.status is RegistrationStatus.WAITLISTED:
+                            registration.cancel(
+                                None, CancelReason.SESSION_ENDED, now
+                            )
+                            registration.refund(now)
+                            scope.registrations.save(registration)
+                            cancelled += 1
+                    scope.sessions.mark_settled(session_id, now)
+                    scope.audit.record_success(
+                        new_audit_entry(
+                            action="attendance:settle",
+                            actor=SYSTEM_ACTOR,
+                            target_type="event_session",
+                            target_id=str(session_id),
+                            after={"absent": absent, "cancelled": cancelled},
+                            now=now,
+                        )
+                    )
+                success += 1
+            except Exception as exc:  # 单场次失败不影响其他场次
+                failed += 1
+                details.append(f"{session_id}: {exc}")
+
+        return JobReport(success=success, failed=failed, details=tuple(details))
+
+    def close_finished_events(self, now: datetime) -> JobReport:
+        success = 0
+        failed = 0
+        details: list[str] = []
+
+        for event_id in self._read.events_to_close(now):
+            try:
+                with self._scope_factory() as scope:
+                    event = scope.events.get(event_id)
+                    if event is None or event.status is not EventStatus.PUBLISHED:
+                        continue
+                    event.finish(now)
+                    scope.events.save(event)
+                    scope.audit.record_success(
+                        new_audit_entry(
+                            action="attendance:close_event",
+                            actor=SYSTEM_ACTOR,
+                            target_type="event",
+                            target_id=str(event_id),
+                            after={"status": event.status.value},
+                            now=now,
+                        )
+                    )
+                success += 1
+            except Exception as exc:
+                failed += 1
+                details.append(f"{event_id}: {exc}")
+
+        return JobReport(success=success, failed=failed, details=tuple(details))
 
 
 def _already(registration) -> CheckInResult:
