@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 class ScheduledTask:
     name: str
     interval: timedelta
-    run: Callable[[], None]
+    run: Callable[[], object]
 
 
 class Scheduler:
@@ -46,8 +46,14 @@ class Scheduler:
             for task in self._tasks:
                 if now - last_run[task.name] < task.interval.total_seconds():
                     continue
-                try:
-                    task.run()
-                except Exception:
-                    logger.exception("定时任务失败: %s", task.name)
+                self._run_task(task)
                 last_run[task.name] = now
+
+    def _run_task(self, task: ScheduledTask) -> None:
+        try:
+            result = task.run()
+        except Exception:
+            logger.exception("定时任务失败: %s", task.name)
+            return
+        if getattr(result, "failed", 0):
+            logger.error("定时任务失败: %s (%s)", task.name, result)

@@ -53,8 +53,13 @@ class OperationsJobService:
         return JobReport(success=success, failed=failed, details=tuple(details))
 
     def backup(self, now: datetime) -> JobReport:
-        try:
-            result = self._backup.backup(now)
-            return JobReport(success=1, failed=0, details=(result.path,))
-        except Exception as exc:
-            return JobReport(success=0, failed=1, details=(str(exc),))
+        details: list[str] = []
+        for _ in range(2):
+            try:
+                result = self._backup.backup(now)
+                return JobReport(
+                    success=1, failed=0, details=(result.path,)
+                )
+            except Exception as exc:
+                details.append(str(exc))
+        return JobReport(success=0, failed=1, details=tuple(details))

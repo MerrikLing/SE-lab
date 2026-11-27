@@ -6,6 +6,8 @@ from pathlib import Path
 
 from ticketing.adapters.backup import SqliteBackupService
 from ticketing.adapters.sqlite.db import Database, SqliteUnitOfWork
+from ticketing.ops.scheduler import ScheduledTask, Scheduler
+from ticketing.shared.dto import BackupResult, JobReport
 from ticketing.adapters.sqlite.notification_repo import SqliteNotificationRepository
 from ticketing.adapters.sqlite.operations_read import SqliteOperationsReadPort
 from ticketing.adapters.sqlite.outbox_repo import SqliteOutboxRepository
@@ -127,6 +129,28 @@ class OperationsJobServiceTest(unittest.TestCase):
         second = self.service.relay_outbox(NOW)
         self.assertEqual((second.success, second.failed), (0, 0))
 
+    def test_backup_retries_once_before_failing(self) -> None:
+        class FlakyBackup:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def backup(self, now):
+                self.calls += 1
+                if self.calls == 1:
+                    raise RuntimeError("disk busy")
+                return BackupResult(now, "ok", 1)
+
+        flaky = FlakyBackup()
+        service = OperationsJobService(
+            scope_factory=lambda: _Scope(self.db),
+            backup_service=flaky,
+        )
+
+        report = service.backup(NOW)
+
+        self.assertEqual((report.success, report.failed), (1, 0))
+        self.assertEqual(flaky.calls, 2)
+
     def test_backup_copies_database(self) -> None:
         report = self.service.backup(NOW)
 
@@ -139,6 +163,21 @@ class OperationsJobServiceTest(unittest.TestCase):
         finally:
             restored.close()
         self.assertEqual(count, 1)
+
+
+class SchedulerTest(unittest.TestCase):
+    def test_failed_job_report_is_logged(self) -> None:
+        scheduler = Scheduler([])
+        task = ScheduledTask(
+            "backup",
+            timedelta(seconds=1),
+            lambda: JobReport(success=0, failed=1, details=("disk",)),
+        )
+
+        with self.assertLogs("ticketing.ops.scheduler", level="ERROR") as logs:
+            scheduler._run_task(task)
+
+        self.assertIn("backup", logs.output[0])
 
 
 if __name__ == "__main__":
