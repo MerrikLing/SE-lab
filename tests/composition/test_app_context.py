@@ -10,6 +10,7 @@ from ticketing.composition import AppContext
 from ticketing.identity.dto import LoginCommand, RegisterUserCommand
 from ticketing.identity.domain import User
 from ticketing.registration.dto import RegisterCommand, RegistrationOutcomeStatus
+from ticketing.shared.errors import ValidationError
 from ticketing.shared.types import (
     EventStatus,
     ExportScope,
@@ -156,6 +157,14 @@ class AppContextTest(unittest.TestCase):
             )
         self.assertTrue(alice_messages)
         self.assertTrue(organizer_messages)
+
+    def test_seed_admin_rejects_weak_password(self) -> None:
+        for password in ("123", "", "abcdefgh"):
+            with self.subTest(password=password):
+                with self.assertRaises(ValidationError):
+                    self.app.seed_admin("weakadmin", password, NOW)
+        with self.app.open_scope() as scope:
+            self.assertIsNone(scope.users.find_user_by_account("weakadmin"))
 
     def test_scope_rolls_back_on_error(self) -> None:
         with self.assertRaises(RuntimeError):

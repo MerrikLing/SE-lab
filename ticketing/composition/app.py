@@ -46,7 +46,11 @@ from ticketing.catalog.services import (
     SessionManagementService,
 )
 from ticketing.identity.domain import User
-from ticketing.identity.policies import AccessPolicy, default_access_rules
+from ticketing.identity.policies import (
+    AccessPolicy,
+    PasswordPolicy,
+    default_access_rules,
+)
 from ticketing.identity.services import AccountAdminService, AuthService
 from ticketing.notification.services import NotificationService
 from ticketing.ops.scheduler import ScheduledTask, Scheduler
@@ -105,6 +109,7 @@ class AppContext:
         with self.open_scope() as scope:
             if scope.users.find_user_by_account(account) is not None:
                 return
+            PasswordPolicy().validate(password)
             user = User(
                 id=uuid.uuid4().hex,
                 account=account,
