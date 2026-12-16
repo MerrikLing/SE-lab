@@ -31,7 +31,10 @@ class EventQueryServiceTest(ServiceTestCase):
             events=self.events, sessions=self.sessions, audit=self.audit
         )
         self.review = EventReviewService(
-            events=self.events, audit=self.audit, outbox=RecordingOutbox()
+            events=self.events,
+            audit=self.audit,
+            outbox=RecordingOutbox(),
+            sessions=self.sessions,
         )
         self.query = EventQueryService(events=self.events, search=self.search)
         self.organizer = self.make_user("org", Role.ORGANIZER)

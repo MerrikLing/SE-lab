@@ -51,7 +51,10 @@ class EventReviewServiceTest(ServiceTestCase):
             events=self.events, sessions=self.sessions, audit=self.audit
         )
         self.service = EventReviewService(
-            events=self.events, audit=self.audit, outbox=self.outbox
+            events=self.events,
+            audit=self.audit,
+            outbox=self.outbox,
+            sessions=self.sessions,
         )
         self.organizer = self.make_user("org", Role.ORGANIZER)
         self.actor = self.actor_for(self.organizer)
@@ -127,6 +130,19 @@ class EventReviewServiceTest(ServiceTestCase):
 
         self.service.relist(event.id, self.admin_actor, NOW)
         self.assertEqual(self.events.get(event.id).visibility, Visibility.LISTED)
+
+    def test_approve_revalidates_publishability(self) -> None:
+        event = self.pending_event()
+        stored = self.events.get(event.id)
+        stored.title = "   "
+        self.events.save(stored)
+
+        with self.assertRaises(ValidationError):
+            self.service.approve(event.id, "通过", self.admin_actor, NOW)
+
+        self.assertEqual(
+            self.events.get(event.id).status, EventStatus.PENDING_REVIEW
+        )
 
 
 if __name__ == "__main__":

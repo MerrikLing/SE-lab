@@ -106,6 +106,7 @@ class EventAuthoringServiceTest(ServiceTestCase):
         )
 
         self.assertEqual(updated.status, EventStatus.PENDING_REVIEW)
+        self.assertEqual(updated.revision, 2)
 
     def test_other_organizer_cannot_edit(self) -> None:
         event = self.create()
@@ -138,6 +139,15 @@ class EventAuthoringServiceTest(ServiceTestCase):
             self.service.submit_for_review(
                 event.id, self.actor_for(other), NOW
             )
+
+    def test_create_rejects_non_finite_price(self) -> None:
+        for raw in ("NaN", "sNaN", "Infinity", "-Infinity"):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValidationError):
+                    self.service.create_draft(
+                        create_command(sessions=(session_draft(price=raw),)),
+                        self.actor,
+                    )
 
 
 if __name__ == "__main__":

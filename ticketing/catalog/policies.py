@@ -81,6 +81,7 @@ class EditReviewPolicy:
         "session_count",
         "capacities",
         "session_locations",
+        "session_times",
         "ticket_prices",
     )
 
@@ -127,6 +128,8 @@ def ensure_publishable(event: "Event", sessions: list["EventSession"]) -> None:
         if session.capacity < session.booked_count:
             raise ValidationError("场次容量不得小于已报名数")
         for ticket in session.ticket_types:
+            if not ticket.price.is_finite():
+                raise ValidationError("票价必须是有限数值")
             if ticket.price < 0:
                 raise ValidationError("票价不能为负")
             if ticket.quota < ticket.sold_count:

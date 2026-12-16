@@ -127,6 +127,7 @@ class EventLifecycleTest(unittest.TestCase):
         event.apply_edit(EventPatch(location="新地点"), NOW)
         event.withdraw_for_review(NOW)
         self.assertEqual(event.status, EventStatus.PENDING_REVIEW)
+        self.assertEqual(event.revision, 2)
 
     def test_finish_only_from_published(self) -> None:
         event = make_event(status=EventStatus.PUBLISHED)

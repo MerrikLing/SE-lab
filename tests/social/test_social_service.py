@@ -28,7 +28,10 @@ class SocialServiceTest(RegistrationTestBase):
         self.inspector = self.make_user("inspector", Role.INSPECTOR)
         self.engagement = SqliteEngagementRepository(self.uow.conn)
         self.review = EventReviewService(
-            events=self.events, audit=self.audit, outbox=self.outbox
+            events=self.events,
+            audit=self.audit,
+            outbox=self.outbox,
+            sessions=self.sessions,
         )
         self.social = SocialService(
             events=self.events,

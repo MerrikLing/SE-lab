@@ -47,7 +47,10 @@ class RegistrationTestBase(ServiceTestCase):
             events=self.events, sessions=self.sessions, audit=self.audit
         )
         self.review = EventReviewService(
-            events=self.events, audit=self.audit, outbox=self.outbox
+            events=self.events,
+            audit=self.audit,
+            outbox=self.outbox,
+            sessions=self.sessions,
         )
         self.service = RegistrationService(
             events=self.events,

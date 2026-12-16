@@ -15,7 +15,7 @@ from ticketing.catalog.dto import (
     UpdateTicketTypeCommand,
 )
 from ticketing.catalog.services import EventAuthoringService, SessionManagementService
-from ticketing.shared.errors import PermissionDenied, ValidationError
+from ticketing.shared.errors import IllegalTransition, PermissionDenied, ValidationError
 from ticketing.shared.types import EventStatus, Role
 
 from tests.support import NOW, ServiceTestCase
@@ -173,6 +173,89 @@ class SessionManagementServiceTest(ServiceTestCase):
         )
 
         self.assertEqual(self.events.get(self.event.id).status, EventStatus.PENDING_REVIEW)
+
+    def test_update_ticket_type_rejects_non_finite_price(self) -> None:
+        ticket = self.sessions.get(self.session.id).ticket_types[0]
+        for raw in ("NaN", "sNaN", "Infinity"):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValidationError):
+                    self.service.update_ticket_type(
+                        self.session.id,
+                        ticket.id,
+                        UpdateTicketTypeCommand(price=Decimal(raw)),
+                        self.actor,
+                        NOW,
+                    )
+
+    def test_non_boundary_session_time_change_returns_published_to_review(self) -> None:
+        two_sessions = CreateEventCommand(
+            title="多场次活动",
+            category="音乐",
+            location="中心广场",
+            description="两场演出",
+            cover_url=None,
+            sale_start_at=NOW - timedelta(hours=1),
+            registration_deadline=NOW + timedelta(hours=1),
+            sessions=(
+                session_draft(),
+                SessionDraft(
+                    start_at=NOW + timedelta(hours=6),
+                    end_at=NOW + timedelta(hours=8),
+                    location="中心广场",
+                    capacity=10,
+                    ticket_types=(
+                        TicketTypeDraft(
+                            name="普通票", price=Decimal("10.00"), quota=10
+                        ),
+                    ),
+                ),
+            ),
+            now=NOW,
+        )
+        event = self.authoring.create_draft(two_sessions, self.actor)
+        self.authoring.submit_for_review(event.id, self.actor, NOW)
+        stored = self.events.get(event.id)
+        stored.approve(self.admin.id, None, NOW)
+        self.events.save(stored)
+        sessions = sorted(
+            self.sessions.list_by_event(event.id), key=lambda s: s.start_at
+        )
+        first = sessions[0]
+
+        self.service.update_session(
+            first.id,
+            UpdateSessionCommand(
+                end_at=NOW + timedelta(hours=3, minutes=30)
+            ),
+            self.actor,
+            NOW,
+        )
+
+        self.assertEqual(
+            self.events.get(event.id).status, EventStatus.PENDING_REVIEW
+        )
+
+    def test_structural_edit_rejected_on_terminal_events(self) -> None:
+        self.publish()
+        ended = self.events.get(self.event.id)
+        ended.finish(NOW)
+        self.events.save(ended)
+        with self.assertRaises(IllegalTransition):
+            self.service.update_session(
+                self.session.id,
+                UpdateSessionCommand(location="新厅"),
+                self.actor,
+                NOW,
+            )
+
+        cancelled = self.authoring.create_draft(create_command(), self.actor)
+        stored = self.events.get(cancelled.id)
+        stored.cancel(NOW)
+        self.events.save(stored)
+        with self.assertRaises(IllegalTransition):
+            self.service.add_session(
+                cancelled.id, session_draft(), self.actor, NOW
+            )
 
     def test_increasing_quota_triggers_promotion(self) -> None:
         ticket = self.sessions.get(self.session.id).ticket_types[0]

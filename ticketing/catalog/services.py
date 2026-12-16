@@ -22,6 +22,7 @@ from ticketing.shared.dto import (
 )
 from ticketing.shared.errors import (
     ConcurrencyConflict,
+    IllegalTransition,
     NotFoundError,
     ValidationError,
 )
@@ -217,6 +218,8 @@ def _validate_command(cmd: CreateEventCommand) -> None:
         for ticket in session.ticket_types:
             if not ticket.name.strip():
                 raise ValidationError("票种名称不能为空")
+            if not ticket.price.is_finite():
+                raise ValidationError("票价必须是有限数值")
             if ticket.price < 0:
                 raise ValidationError("票价不能为负")
             if ticket.quota < 0:
@@ -230,8 +233,8 @@ class EventReviewService:
         events: EventRepository,
         audit: AuditPort,
         outbox: OutboxPort,
+        sessions: EventSessionRepository,
         users: UserRepository | None = None,
-        sessions: EventSessionRepository | None = None,
         access_policy: AccessPolicy | None = None,
     ) -> None:
         self._events = events
@@ -285,6 +288,8 @@ class EventReviewService:
     ) -> Event:
         self._access.require(AccessContext(actor=actor), Action.EVENT_REVIEW)
         event = self._load(event_id)
+        sessions = list(self._sessions.list_by_event(event.id))
+        ensure_publishable(event, sessions)
         event.approve(actor.user_id, comment, now)
         self._events.save(event)
         self._outbox.enqueue(
@@ -667,6 +672,8 @@ class SessionManagementService:
             if cmd.name is not None:
                 ticket.name = cmd.name.strip() or ticket.name
             if cmd.price is not None:
+                if not cmd.price.is_finite():
+                    raise ValidationError("票价必须是有限数值")
                 if cmd.price < 0:
                     raise ValidationError("票价不能为负")
                 ticket.price = cmd.price
@@ -781,6 +788,8 @@ class SessionManagementService:
         self._access.require(
             AccessContext(actor=actor, owner_id=event.organizer_id), Action.EVENT_EDIT
         )
+        if event.status in (EventStatus.ENDED, EventStatus.CANCELLED):
+            raise IllegalTransition("已结束或已取消的活动不能编辑")
         sessions = list(self._sessions.list_by_event(event_id))
         event.sync_derived(sessions)
         before = EventSnapshot.from_event(event, sessions)
@@ -821,6 +830,8 @@ def _find_session(
 def _validate_ticket(name: str, price: Decimal, quota: int) -> None:
     if not name.strip():
         raise ValidationError("票种名称不能为空")
+    if not price.is_finite():
+        raise ValidationError("票价必须是有限数值")
     if price < 0:
         raise ValidationError("票价不能为负")
     if quota < 0:

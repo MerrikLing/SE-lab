@@ -137,6 +137,10 @@ class Event:
     def withdraw_for_review(self, now: datetime) -> None:
         EventStateMachine.ensure(self.status, EventStatus.PENDING_REVIEW)
         self.status = EventStatus.PENDING_REVIEW
+        self.revision += 1
+        self.review_note = None
+        self.reviewed_by = None
+        self.reviewed_at = None
         self.updated_at = now
 
     def unlist(self, reason: str, by: UserId, now: datetime) -> None:
@@ -223,6 +227,7 @@ class EventSnapshot:
     session_count: int
     capacities: tuple[int, ...]
     session_locations: tuple[str, ...]
+    session_times: tuple[tuple[EventSessionId, datetime, datetime], ...]
     ticket_prices: tuple[Decimal, ...]
 
     @classmethod
@@ -242,6 +247,12 @@ class EventSnapshot:
             capacities=tuple(sorted(session.capacity for session in sessions)),
             session_locations=tuple(
                 sorted(session.location for session in sessions)
+            ),
+            session_times=tuple(
+                sorted(
+                    (session.id, session.start_at, session.end_at)
+                    for session in sessions
+                )
             ),
             ticket_prices=tuple(
                 sorted(
