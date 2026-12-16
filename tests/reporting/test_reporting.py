@@ -6,11 +6,15 @@ from ticketing.adapters.export import CsvRosterExporter
 from ticketing.adapters.sqlite.export_repo import SqliteExportRequestRepository
 from ticketing.adapters.sqlite.reporting_read import SqliteReportingReadPort
 from ticketing.reporting.services import ReportingService
+from ticketing.shared.dto import RosterRow
 from ticketing.shared.errors import PermissionDenied, ValidationError
 from ticketing.shared.types import (
     CheckInMethod,
+    EventSessionId,
     ExportScope,
     ExportStatus,
+    RegistrationId,
+    RegistrationStatus,
     Role,
 )
 
@@ -51,6 +55,23 @@ class ReportingServiceTest(RegistrationTestBase):
         self.assertIn("138****0000", text)
         self.assertNotIn("13800000000", text)
         self.assertTrue(text.startswith("报名号"))
+
+    def test_csv_export_escapes_formula_cells(self) -> None:
+        row = RosterRow(
+            registration_id=RegistrationId("r1"),
+            participant_name="=1+1",
+            phone="+12345678901",
+            status=RegistrationStatus.REGISTERED,
+            ticket_type="@ticket",
+            session_id=EventSessionId("s1"),
+            waitlist_no=None,
+            checked_in_at=None,
+        )
+        file = CsvRosterExporter().render([row], "csv", ExportScope.MASKED)
+        text = file.content.decode("utf-8-sig")
+        self.assertIn("'=1+1", text)
+        self.assertIn("'+12345678901", text)
+        self.assertIn("'@ticket", text)
 
     def test_full_export_requires_approved_request(self) -> None:
         with self.assertRaises(PermissionDenied):

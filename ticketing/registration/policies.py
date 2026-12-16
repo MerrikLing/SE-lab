@@ -92,6 +92,6 @@ class ParticipationRatePolicy:
 
 class ContactMasker:
     def mask(self, phone: str) -> str:
-        if len(phone) < 7:
+        if len(phone) < 11:
             return "****"
         return f"{phone[:3]}****{phone[-4:]}"

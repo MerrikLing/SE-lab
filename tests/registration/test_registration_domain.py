@@ -194,6 +194,12 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(masker.mask("13800000000"), "138****0000")
         self.assertEqual(masker.mask("123"), "****")
 
+    def test_contact_masker_hides_short_numbers_completely(self) -> None:
+        masker = ContactMasker()
+        for phone in ("1234567", "12345678", "1234567890"):
+            with self.subTest(phone=phone):
+                self.assertEqual(masker.mask(phone), "****")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,12 @@ from ticketing.shared.errors import ValidationError
 from ticketing.shared.types import ExportScope
 
 
+def _escape_formula(value: object) -> object:
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
 class CsvRosterExporter:
     def render(
         self, rows: Sequence[RosterRow], fmt: str, scope: ExportScope
@@ -25,14 +31,17 @@ class CsvRosterExporter:
         for row in rows:
             writer.writerow(
                 [
-                    row.registration_id,
-                    row.participant_name,
-                    row.phone,
-                    row.status.value,
-                    row.ticket_type,
-                    row.session_id,
-                    row.waitlist_no if row.waitlist_no is not None else "",
-                    row.checked_in_at.isoformat() if row.checked_in_at else "",
+                    _escape_formula(value)
+                    for value in (
+                        row.registration_id,
+                        row.participant_name,
+                        row.phone,
+                        row.status.value,
+                        row.ticket_type,
+                        row.session_id,
+                        row.waitlist_no if row.waitlist_no is not None else "",
+                        row.checked_in_at.isoformat() if row.checked_in_at else "",
+                    )
                 ]
             )
         return ExportedFile(
