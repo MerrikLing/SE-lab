@@ -1,0 +1,22 @@
+test_confirmed_registration_is_paid_with_simulated_ref (tests.registration.test_registration_domain.FactoryTest.test_confirmed_registration_is_paid_with_simulated_ref) ... ok
+test_waitlisted_registration_keeps_sequence_and_is_paid (tests.registration.test_registration_domain.FactoryTest.test_waitlisted_registration_keeps_sequence_and_is_paid) ... ok
+test_beneficiary_limit (tests.registration.test_registration_domain.PolicyTest.test_beneficiary_limit) ... ok
+test_check_in_window_is_two_hours_after_end (tests.registration.test_registration_domain.PolicyTest.test_check_in_window_is_two_hours_after_end) ... ok
+test_contact_masker_hides_middle_digits (tests.registration.test_registration_domain.PolicyTest.test_contact_masker_hides_middle_digits) ... ok
+test_contact_masker_hides_short_numbers_completely (tests.registration.test_registration_domain.PolicyTest.test_contact_masker_hides_short_numbers_completely) ... ok
+test_participation_rate_uses_effective_registrations (tests.registration.test_registration_domain.PolicyTest.test_participation_rate_uses_effective_registrations) ... ok
+test_cancel_is_idempotent_after_cancellation (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_cancel_is_idempotent_after_cancellation) ... ok
+test_check_in_creates_exactly_one_check_in (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_check_in_creates_exactly_one_check_in) ... ok
+test_checked_in_cannot_be_cancelled (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_checked_in_cannot_be_cancelled) ... ok
+test_invalidate_active_registration (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_invalidate_active_registration) ... ok
+test_make_up_check_in_records_reason_and_method (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_make_up_check_in_records_reason_and_method) ... ok
+test_promote_moves_waitlisted_to_registered (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_promote_moves_waitlisted_to_registered) ... ok
+test_refund_is_idempotent (tests.registration.test_registration_domain.RegistrationLifecycleTest.test_refund_is_idempotent) ... ok
+test_absent_to_checked_in_requires_override (tests.registration.test_registration_domain.RegistrationStateMachineTest.test_absent_to_checked_in_requires_override) ... ok
+test_terminal_states_cannot_transition (tests.registration.test_registration_domain.RegistrationStateMachineTest.test_terminal_states_cannot_transition) ... ok
+test_waitlisted_can_promote_but_not_check_in (tests.registration.test_registration_domain.RegistrationStateMachineTest.test_waitlisted_can_promote_but_not_check_in) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.005s
+
+OK

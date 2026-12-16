@@ -1,0 +1,6 @@
+Name                                 Stmts   Miss Branch BrPart  Cover   Missing
+--------------------------------------------------------------------------------
+ticketing\registration\domain.py        84      0      6      0   100%
+ticketing\registration\policies.py      36      0     12      0   100%
+--------------------------------------------------------------------------------
+TOTAL                                  120      0     18      0   100%

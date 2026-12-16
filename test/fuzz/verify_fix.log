@@ -1,0 +1,1 @@
+FIXED: input='sNaN' rejected with ValidationError: 金额格式无效：sNaN

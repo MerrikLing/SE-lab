@@ -1,0 +1,8 @@
+test_end_to_end_event_registration_checkin_and_notification (tests.composition.test_app_context.AppContextTest.test_end_to_end_event_registration_checkin_and_notification) ... ok
+test_scope_rolls_back_on_error (tests.composition.test_app_context.AppContextTest.test_scope_rolls_back_on_error) ... ok
+test_seed_admin_rejects_weak_password (tests.composition.test_app_context.AppContextTest.test_seed_admin_rejects_weak_password) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.407s
+
+OK

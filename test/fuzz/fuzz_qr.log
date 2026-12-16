@@ -1,0 +1,40 @@
+INFO: Instrumenting ticketing
+INFO: Instrumenting ticketing.adapters
+INFO: Instrumenting ticketing.adapters.qr
+INFO: Instrumenting base64
+INFO: Instrumenting struct
+INFO: Instrumenting hashlib
+INFO: Instrumenting hmac
+INFO: Instrumenting json
+INFO: Instrumenting json.decoder
+INFO: Instrumenting json.scanner
+INFO: Instrumenting json.encoder
+INFO: Instrumenting ticketing.shared
+INFO: Instrumenting ticketing.shared.context
+INFO: Instrumenting ticketing.shared.types
+INFO: Instrumenting ticketing.shared.dto
+INFO: Instrumenting decimal
+INFO: Instrumenting numbers
+INFO: Instrumenting ticketing.shared.errors
+INFO: Instrumenting ticketing.shared.timeutil
+INFO: Using built-in libfuzzer
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 4285222736
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: A corpus is not provided, starting from an empty corpus
+#2	INITED cov: 3 ft: 3 corp: 1/1b exec/s: 0 rss: 48Mb
+#176	NEW    cov: 15 ft: 15 corp: 2/3b lim: 4 exec/s: 0 rss: 48Mb L: 2/2 MS: 4 CrossOver-ChangeBit-ChangeBit-InsertByte-
+#524288	pulse  cov: 15 ft: 15 corp: 2/3b lim: 4096 exec/s: 262144 rss: 48Mb
+#1048576	pulse  cov: 15 ft: 15 corp: 2/3b lim: 4096 exec/s: 262144 rss: 48Mb
+#2097152	pulse  cov: 15 ft: 15 corp: 2/3b lim: 4096 exec/s: 262144 rss: 48Mb
+#4194304	pulse  cov: 15 ft: 15 corp: 2/3b lim: 4096 exec/s: 262144 rss: 48Mb
+#7913101	DONE   cov: 15 ft: 15 corp: 2/3b lim: 4096 exec/s: 255261 rss: 48Mb
+Done 7913101 runs in 31 second(s)
+stat::number_of_executed_units: 7913101
+stat::average_exec_per_sec:     255261
+stat::new_units_added:          1
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              48

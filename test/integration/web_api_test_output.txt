@@ -1,0 +1,21 @@
+test_admin_governance_flow (tests.web.test_api.ApiTest.test_admin_governance_flow) ... ok
+test_failed_login_throttle_persists_over_http (tests.web.test_api.ApiTest.test_failed_login_throttle_persists_over_http) ... ok
+test_full_export_requires_admin_approval (tests.web.test_api.ApiTest.test_full_export_requires_admin_approval) ... ok
+test_health (tests.web.test_api.ApiTest.test_health) ... ok
+test_inspector_scan_and_roster (tests.web.test_api.ApiTest.test_inspector_scan_and_roster) ... ok
+test_non_finite_price_is_rejected_with_400 (tests.web.test_api.ApiTest.test_non_finite_price_is_rejected_with_400) ... ok
+test_organizer_create_submit_review_and_export (tests.web.test_api.ApiTest.test_organizer_create_submit_review_and_export) ... ok
+test_participant_cannot_create_event (tests.web.test_api.ApiTest.test_participant_cannot_create_event) ... ok
+test_participant_cannot_list_inspectors (tests.web.test_api.ApiTest.test_participant_cannot_list_inspectors) ... ok
+test_register_login_and_me (tests.web.test_api.ApiTest.test_register_login_and_me) ... ok
+test_register_replay_ticket_and_cancel (tests.web.test_api.ApiTest.test_register_replay_ticket_and_cancel) ... ok
+test_review_rejects_non_boolean_approve (tests.web.test_api.ApiTest.test_review_rejects_non_boolean_approve) ... ok
+test_search_and_detail (tests.web.test_api.ApiTest.test_search_and_detail) ... ok
+test_static_pages_are_served (tests.web.test_api.ApiTest.test_static_pages_are_served) ... ok
+test_unauthenticated_search_is_rejected (tests.web.test_api.ApiTest.test_unauthenticated_search_is_rejected) ... ok
+test_unknown_api_route_is_404 (tests.web.test_api.ApiTest.test_unknown_api_route_is_404) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 22.458s
+
+OK

@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "D:\Merrik\courses\大三\软件工程\lab\test\fuzz\reproduce_crash.py", line 30, in main
+    _validate_ticket("普通票", price, 5)  # type: ignore[arg-type]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Merrik\courses\大三\软件工程\lab\ticketing\catalog\services.py", line 824, in _validate_ticket
+    if price < 0:
+       ^^^^^^^^^
+decimal.InvalidOperation: [<class 'decimal.InvalidOperation'>]
+input bytes: b'sNaN'
+input text : 'sNaN'
+_decimal -> Decimal('sNaN') (finite=False)

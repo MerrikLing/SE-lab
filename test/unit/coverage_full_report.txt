@@ -1,0 +1,92 @@
+Name                                             Stmts   Miss  Cover   Missing
+------------------------------------------------------------------------------
+ticketing\__init__.py                                1      0   100%
+ticketing\__main__.py                                3      3     0%   1-4
+ticketing\adapters\__init__.py                       0      0   100%
+ticketing\adapters\auth.py                          44      3    93%   32, 39-40
+ticketing\adapters\backup.py                        19      0   100%
+ticketing\adapters\clock.py                          5      1    80%   10
+ticketing\adapters\export.py                        21      1    95%   25
+ticketing\adapters\payment.py                        8      1    88%   14
+ticketing\adapters\qr.py                            31      0   100%
+ticketing\adapters\sqlite\__init__.py                0      0   100%
+ticketing\adapters\sqlite\access_repo.py            42      0   100%
+ticketing\adapters\sqlite\audit_repo.py             46      6    87%   46-47, 49-50, 52-53
+ticketing\adapters\sqlite\db.py                     48      0   100%
+ticketing\adapters\sqlite\engagement_repo.py        51      3    94%   43-44, 64
+ticketing\adapters\sqlite\event_repo.py             80      2    98%   108, 168
+ticketing\adapters\sqlite\event_search.py           62      6    90%   47-48, 50-51, 130, 186
+ticketing\adapters\sqlite\export_repo.py            27      0   100%
+ticketing\adapters\sqlite\idempotency_store.py      27      5    81%   57-60, 94
+ticketing\adapters\sqlite\notification_repo.py      26      0   100%
+ticketing\adapters\sqlite\operations_read.py        32      1    97%   66
+ticketing\adapters\sqlite\outbox_repo.py            21      0   100%
+ticketing\adapters\sqlite\registration_repo.py      66      3    95%   105, 186-187
+ticketing\adapters\sqlite\reporting_read.py         41      1    98%   67
+ticketing\adapters\sqlite\seat_inventory.py         79     18    77%   27, 29, 31, 81, 91-99, 112, 114, 118-147, 187, 237, 245
+ticketing\adapters\sqlite\user_repo.py              42      5    88%   53-54, 78, 82-85
+ticketing\attendance\__init__.py                     0      0   100%
+ticketing\attendance\dto.py                         28      0   100%
+ticketing\attendance\ports.py                       10      0   100%
+ticketing\attendance\services.py                   151     27    82%   72, 77, 122, 124, 136-140, 168, 171, 186, 234, 249-256, 276-278, 292, 306-308, 326-328
+ticketing\audit\__init__.py                          0      0   100%
+ticketing\audit\domain.py                            2      2     0%   3-5
+ticketing\audit\ports.py                             5      0   100%
+ticketing\audit\service.py                          32      0   100%
+ticketing\catalog\__init__.py                        0      0   100%
+ticketing\catalog\commands.py                       13      0   100%
+ticketing\catalog\domain.py                        177      4    98%   59, 148, 160, 196
+ticketing\catalog\dto.py                            61      0   100%
+ticketing\catalog\policies.py                       49      6    88%   115, 121, 127, 132, 134, 136
+ticketing\catalog\ports.py                          11      0   100%
+ticketing\catalog\services.py                      362     41    89%   196, 210, 212, 215, 217, 220, 224, 226, 339, 379, 425, 524, 534, 596, 605, 637-654, 670, 673, 678, 682, 704, 760, 769, 787, 827, 831-838
+ticketing\cli.py                                    83     83     0%   3-126
+ticketing\composition\__init__.py                    2      0   100%
+ticketing\composition\app.py                       146     10    93%   103-104, 161, 171, 195-197, 209-211
+ticketing\identity\__init__.py                       0      0   100%
+ticketing\identity\domain.py                        74      1    99%   103
+ticketing\identity\dto.py                           34      0   100%
+ticketing\identity\policies.py                      56      0   100%
+ticketing\identity\ports.py                          9      0   100%
+ticketing\identity\services.py                     146     11    92%   64, 98-99, 148-149, 171, 181, 193, 271, 299, 331
+ticketing\notification\__init__.py                   0      0   100%
+ticketing\notification\domain.py                    18      2    89%   24-25
+ticketing\notification\ports.py                      6      0   100%
+ticketing\notification\services.py                  58      2    97%   90, 176
+ticketing\ops\__init__.py                            0      0   100%
+ticketing\ops\ports.py                               6      0   100%
+ticketing\ops\scheduler.py                          45     19    58%   29-34, 37-40, 43-50, 55-57
+ticketing\ops\services.py                           38      1    97%   65
+ticketing\planted_defects.py                        22     22     0%   7-57
+ticketing\registration\__init__.py                   0      0   100%
+ticketing\registration\domain.py                    84      0   100%
+ticketing\registration\dto.py                       62      0   100%
+ticketing\registration\invalidation.py              26      0   100%
+ticketing\registration\policies.py                  36      0   100%
+ticketing\registration\ports.py                     24      0   100%
+ticketing\registration\services.py                 209     31    85%   98, 105, 107-108, 113, 116, 119, 164, 184, 221, 233, 291, 294, 313, 316, 319, 324, 327-332, 378, 414-415, 431, 465, 499-510
+ticketing\reporting\__init__.py                      0      0   100%
+ticketing\reporting\domain.py                       29      5    83%   31-34, 38
+ticketing\reporting\ports.py                         6      0   100%
+ticketing\reporting\services.py                    101      8    92%   108, 135, 185, 189, 228, 236, 239, 250
+ticketing\seed.py                                  105      4    96%   247-248, 426, 440
+ticketing\shared\__init__.py                         5      0   100%
+ticketing\shared\audit.py                           31      0   100%
+ticketing\shared\context.py                         26      0   100%
+ticketing\shared\dto.py                            203      0   100%
+ticketing\shared\errors.py                          31      1    97%   33
+ticketing\shared\ports.py                           23      0   100%
+ticketing\shared\timeutil.py                        12      2    83%   10, 23
+ticketing\shared\types.py                          117      0   100%
+ticketing\social\__init__.py                         0      0   100%
+ticketing\social\domain.py                          48      3    94%   43, 52, 54
+ticketing\social\ports.py                           13      0   100%
+ticketing\social\services.py                        96      9    91%   68, 71, 147, 182, 185, 190, 195, 222, 227
+ticketing\web\__init__.py                            0      0   100%
+ticketing\web\handlers.py                          420    105    75%   57-58, 60, 69-70, 79-82, 87-89, 101, 172-173, 199, 205-207, 211-213, 217-230, 245-246, 253, 261, 308-310, 322, 328, 331-332, 356, 388, 393, 395, 397, 403, 406, 409, 413, 424-441, 504, 525-528, 539-542, 558-569, 573-576, 580-586, 590-603, 607-613, 617-621, 625-629, 637-641, 645-649, 675, 683-684, 720, 730-736, 740-743, 778-779, 811-823, 830, 852, 875-881
+ticketing\web\request.py                            28      0   100%
+ticketing\web\router.py                             22      0   100%
+ticketing\web\serialization.py                      35      4    89%   46, 48, 50, 53
+ticketing\web\server.py                            148     23    84%   63, 66, 77-78, 97, 115-119, 141-147, 159, 170-171, 181-186, 188-192, 224-227, 230-233
+------------------------------------------------------------------------------
+TOTAL                                             4406    485    89%

@@ -1,0 +1,119 @@
+INFO: Instrumenting ticketing
+INFO: Instrumenting ticketing.catalog
+INFO: Instrumenting ticketing.catalog.services
+INFO: Instrumenting uuid
+INFO: Instrumenting platform
+INFO: Instrumenting datetime
+INFO: Instrumenting decimal
+INFO: Instrumenting numbers
+INFO: Instrumenting ticketing.identity
+INFO: Instrumenting ticketing.identity.policies
+INFO: Instrumenting ticketing.shared
+INFO: Instrumenting ticketing.shared.context
+INFO: Instrumenting ticketing.shared.types
+INFO: Instrumenting ticketing.shared.dto
+INFO: Instrumenting ticketing.shared.errors
+INFO: Instrumenting ticketing.identity.ports
+INFO: Instrumenting ticketing.identity.domain
+INFO: Instrumenting ticketing.shared.audit
+INFO: Instrumenting ticketing.shared.ports
+INFO: Instrumenting ticketing.catalog.commands
+INFO: Instrumenting ticketing.catalog.domain
+INFO: Instrumenting ticketing.catalog.policies
+INFO: Instrumenting ticketing.catalog.dto
+INFO: Instrumenting ticketing.catalog.ports
+INFO: Instrumenting ticketing.web
+INFO: Instrumenting ticketing.web.handlers
+INFO: Instrumenting ticketing.identity.dto
+INFO: Instrumenting ticketing.registration
+INFO: Instrumenting ticketing.registration.dto
+INFO: Instrumenting json
+INFO: Instrumenting json.decoder
+INFO: Instrumenting json.scanner
+INFO: Instrumenting json.encoder
+INFO: Instrumenting ticketing.web.request
+INFO: Instrumenting ticketing.composition
+INFO: Instrumenting ticketing.composition.app
+INFO: Instrumenting ticketing.adapters
+INFO: Instrumenting ticketing.adapters.auth
+INFO: Instrumenting hashlib
+INFO: Instrumenting hmac
+INFO: Instrumenting secrets
+INFO: Instrumenting base64
+INFO: Instrumenting struct
+INFO: Instrumenting ticketing.adapters.backup
+INFO: Instrumenting sqlite3
+INFO: Instrumenting sqlite3.dbapi2
+INFO: Instrumenting ticketing.adapters.clock
+INFO: Instrumenting ticketing.adapters.export
+INFO: Instrumenting csv
+INFO: Instrumenting ticketing.adapters.payment
+INFO: Instrumenting ticketing.adapters.qr
+INFO: Instrumenting ticketing.shared.timeutil
+INFO: Instrumenting ticketing.adapters.sqlite
+INFO: Instrumenting ticketing.adapters.sqlite.access_repo
+INFO: Instrumenting ticketing.adapters.sqlite.audit_repo
+INFO: Instrumenting ticketing.adapters.sqlite.db
+INFO: Instrumenting ticketing.adapters.sqlite.engagement_repo
+INFO: Instrumenting ticketing.social
+INFO: Instrumenting ticketing.social.domain
+INFO: Instrumenting ticketing.adapters.sqlite.event_repo
+INFO: Instrumenting ticketing.adapters.sqlite.event_search
+INFO: Instrumenting ticketing.adapters.sqlite.export_repo
+INFO: Instrumenting ticketing.reporting
+INFO: Instrumenting ticketing.reporting.domain
+INFO: Instrumenting ticketing.adapters.sqlite.idempotency_store
+INFO: Instrumenting ticketing.adapters.sqlite.notification_repo
+INFO: Instrumenting ticketing.notification
+INFO: Instrumenting ticketing.notification.domain
+INFO: Instrumenting ticketing.adapters.sqlite.operations_read
+INFO: Instrumenting ticketing.adapters.sqlite.outbox_repo
+INFO: Instrumenting ticketing.adapters.sqlite.registration_repo
+INFO: Instrumenting ticketing.registration.domain
+INFO: Instrumenting ticketing.registration.policies
+INFO: Instrumenting ticketing.adapters.sqlite.reporting_read
+INFO: Instrumenting ticketing.adapters.sqlite.seat_inventory
+INFO: Instrumenting ticketing.adapters.sqlite.user_repo
+INFO: Instrumenting ticketing.attendance
+INFO: Instrumenting ticketing.attendance.services
+INFO: Instrumenting ticketing.registration.ports
+INFO: Instrumenting ticketing.attendance.dto
+INFO: Instrumenting ticketing.attendance.ports
+INFO: Instrumenting ticketing.audit
+INFO: Instrumenting ticketing.audit.service
+INFO: Instrumenting ticketing.audit.ports
+INFO: Instrumenting ticketing.identity.services
+INFO: Instrumenting ticketing.notification.services
+INFO: Instrumenting ticketing.notification.ports
+INFO: Instrumenting ticketing.ops
+INFO: Instrumenting ticketing.ops.scheduler
+INFO: Instrumenting ticketing.ops.services
+INFO: Instrumenting ticketing.ops.ports
+INFO: Instrumenting ticketing.registration.invalidation
+INFO: Instrumenting ticketing.registration.services
+INFO: Instrumenting ticketing.reporting.services
+INFO: Instrumenting ticketing.reporting.ports
+INFO: Instrumenting ticketing.social.services
+INFO: Instrumenting ticketing.social.ports
+INFO: Instrumenting ticketing.web.serialization
+INFO: Instrumenting ticketing.web.router
+INFO: Using built-in libfuzzer
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+Dictionary: 9 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2214715635
+INFO:        7 files found in test/fuzz/corpus_price
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 7 min: 1b max: 5b total: 20b rss: 50Mb
+#8	INITED cov: 11 ft: 11 corp: 4/8b exec/s: 0 rss: 51Mb
+#221	NEW    cov: 12 ft: 12 corp: 5/12b lim: 6 exec/s: 0 rss: 51Mb L: 4/4 MS: 3 InsertRepeatedBytes-EraseBytes-ManualDict- DE: "sNaN"-
+#1048576	pulse  cov: 12 ft: 12 corp: 5/12b lim: 4096 exec/s: 349525 rss: 51Mb
+#1820673	DONE   cov: 12 ft: 12 corp: 5/12b lim: 4096 exec/s: 303445 rss: 51Mb
+Done 1820673 runs in 6 second(s)
+stat::number_of_executed_units: 1820673
+stat::average_exec_per_sec:     303445
+stat::new_units_added:          1
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              51
