@@ -1,0 +1,22 @@
+{
+  "1": {
+    "CWE": "CWE-95",
+    "name": "eval-used",
+    "File": "ticketing/planted_defects.py",
+    "Line": "37",
+    "At": "return eval(expression)",
+    "Rule": "W0123",
+    "Severity": "warning",
+    "Detail": "主动植入的动态代码执行缺陷：eval 直接执行外部字符串，可执行任意 Python 代码。报告真实。"
+  },
+  "2": {
+    "CWE": "CWE-838",
+    "name": "unspecified-encoding",
+    "File": "ticketing/planted_defects.py",
+    "Line": "31",
+    "At": "stream = open(path)",
+    "Rule": "W1514",
+    "Severity": "warning",
+    "Detail": "主动植入的资源泄漏函数同时未显式指定文本编码，行为依赖平台默认编码，属于真实的编码/可移植性缺陷（该函数还存在未关闭句柄的资源泄漏）。"
+  }
+}

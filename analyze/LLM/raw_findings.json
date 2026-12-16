@@ -1,0 +1,237 @@
+{
+  "model": "Claude Code 会话模型（3 个并行分析子代理）",
+  "prompt": "analyze/LLM/prompt.md",
+  "scope": "ticketing/ 下全部 Python 源码与 web/static/*.js（不含 tests/）",
+  "note": "以下为模型原始输出，未做筛选；TP/FP 评估结果另见 true_positive.json / false_positive.json。",
+  "core_modules": [
+    {
+      "CWE": "CWE-307", "name": "failed_login_state_lost_on_transaction_rollback", "File": "ticketing/identity/services.py", "Line": "109", "At": "self._users.save_user(user)", "severity": "high", "confidence": "high",
+      "reason": "登录密码错误分支先递增 failed_login_count/写入 locked_until 并调用 save_user，随后在第 111 行抛出 AuthenticationError。生产路径中 Web Handler._dispatch 用 with app.open_scope() 包裹整个 handler，而 Scope/SqliteUnitOfWork.__exit__ 遇到 DomainError 会 ROLLBACK，因此第 109 行的计数与锁定写入被整体回滚。连续 5 次输错密码后账号永远不会被锁定，REQ-021 的锁定与 15 分钟锁定策略在真实 HTTP 流程中失效；单元测试在同一 UoW 内捕获异常而不回滚，所以未暴露。触发：对 POST /api/login 连续提交 5 次错误密码，再提交正确密码仍可登录。",
+      "suggestion": "把失败计数/锁定状态的持久化放到独立事务中提交（类似失败审计边界），或改为先提交再抛错/返回结果，确保抛出 AuthenticationError 不会回滚登录节流状态。"
+    },
+    {
+      "CWE": "CWE-20", "name": "approve_publishes_without_publishability_recheck", "File": "ticketing/catalog/services.py", "Line": "288", "At": "event.approve(actor.user_id, comment, now)", "severity": "high", "confidence": "high",
+      "reason": "ensure_publishable 只在 submit_for_review（第 172 行）执行，approve 直接调用 event.approve 发布。待审核活动仍可被 update_event（第 144 行）和各 SessionManagementService 结构性方法（_apply_structural_change 第 787/795 行）修改且不重新校验。例如组织者提交合法活动进入 PENDING_REVIEW 后，调用 PUT /api/events/{id} 将 location 改为空串或把 sale_start_at 改到 registration_deadline 之后，或添加 ticket_types 为空的场次（Web 的 _session_draft 允许空数组），管理员审核通过后即发布缺少必填字段、时间非法或场次无票种的活动，违反 REQ-002/REQ-004 的发布检查。",
+      "suggestion": "在 approve 状态转换前重新加载场次并执行 ensure_publishable（以及必要的状态/内容校验），若校验失败拒绝发布。"
+    },
+    {
+      "CWE": "CWE-841", "name": "cancel_event_time_guard_only_applies_to_published", "File": "ticketing/catalog/domain.py", "Line": "190", "At": "if self.status is EventStatus.PUBLISHED:", "severity": "medium", "confidence": "high",
+      "reason": "assert_cancellable 只对 PUBLISHED 状态检查 earliest_session_start，PENDING_REVIEW/REVIEW_REJECTED 等状态完全跳过“未开始”守卫。但已发布活动经结构性编辑会通过 withdraw_for_review 进入 PENDING_REVIEW（services.py 第 794 行），且 Event.apply_edit 不限制活动开始后编辑，于是进行中活动的状态可变为 PENDING_REVIEW；随后 cancel_event 的 assert_cancellable 放行，允许在最早场次开始后取消活动并批量失效退款，违反设计状态表中 PENDING_REVIEW 取消需“未开始”及 REQ-004“进行中活动取消应被拒绝”的验收要求。即使未编辑，待审活动场次开始后也可被取消。",
+      "suggestion": "只要存在场次且 now >= earliest_session_start，就对所有可取消状态统一拒绝（或至少对 PUBLISHED 与 PENDING_REVIEW 都应用开始时间守卫），并考虑禁止已开始活动被结构性编辑回待审。"
+    },
+    {
+      "CWE": "CWE-841", "name": "structural_edits_allowed_on_terminal_events", "File": "ticketing/catalog/services.py", "Line": "787", "At": "result = mutate(event, sessions)", "severity": "medium", "confidence": "high",
+      "reason": "_apply_structural_change 只检查 EVENT_EDIT 的组织者所有权（第 781-783 行），随后直接执行 mutate 修改场次/票种，没有像 Event.apply_edit（domain.py 第 155-156 行）那样拒绝 ENDED/CANCELLED。组织者仍可对已结束或已取消活动调用 add_session/update_session/remove_session/add_ticket_type/update_ticket_type/remove_ticket_type，写入数据库并更新派生字段与审计，绕过 EventStateMachine 的终态约束。触发：对 ENDED 活动执行 PUT /api/sessions/{id} 修改时间/地点，或修改未售票种的票价/名额，操作成功。",
+      "suggestion": "在 _apply_structural_change 执行 mutate 前检查 event.status，若为 ENDED 或 CANCELLED 则抛出 IllegalTransition，与 Event.apply_edit 保持一致。"
+    },
+    {
+      "CWE": "CWE-682", "name": "edit_review_misses_non_boundary_session_time_change", "File": "ticketing/catalog/policies.py", "Line": "89", "At": "getattr(before, field) != getattr(after, field)", "severity": "medium", "confidence": "high",
+      "reason": "EditReviewPolicy.classify 只比较 _COMPARED（第 75-85 行）字段，其中时间仅是 EventSnapshot 里的活动级派生 start_at/end_at（Event.sync_derived 取各场次 min/max）。EventSnapshot.from_event（domain.py 第 237-238 行）没有记录每个场次的起止时间。构造两个场次的已发布活动（A 2-3 点，B 4-5 点），调用 PUT /api/sessions/{A} 将 A.end_at 从 3 点改为 3:30，活动级 start_at=2、end_at=5，场次数量、容量、地点、票价均不变，classify 返回 False，活动保持 PUBLISHED 而不回到 PENDING_REVIEW，违反 REQ-003/状态机对场次时间结构性变更的重审要求。",
+      "suggestion": "在 EventSnapshot 中加入按场次标识的起止时间元组（例如排序后的 (session_id, start_at, end_at)）并纳入比较，或直接逐场次比较时间；同时考虑票种名额等结构性字段。"
+    },
+    {
+      "CWE": "CWE-20", "name": "update_event_accepts_unvalidated_patch_fields", "File": "ticketing/catalog/services.py", "Line": "144", "At": "event.apply_edit(patch, now)", "severity": "medium", "confidence": "high",
+      "reason": "update_event 直接调用 Event.apply_edit，既不 strip/校验必填字段，也不校验 sale_start_at < registration_deadline 或时间顺序；apply_edit（domain.py 第 157-169 行）只是对非 None 字段直接 setattr。对已发布活动 PUT /api/events/{id} 传入 {\"title\":\"   \"} 会把标题写成空白且因 title 属文案字段不触发重审，活动仍保持 PUBLISHED，违反必填项校验；传入空 location、非法截止时间等同样可保存，若处于待审状态还会绕过后续发布校验（见 approve 缺陷）。此外 EventPatch 的 start_at/end_at 会在 apply_edit 后被 sync_derived 覆盖，造成无实际变更却触发重审。",
+      "suggestion": "在 update_event 中先规范化并校验 patch（strip 后标题/地点非空、sale_start_at < registration_deadline、时间合法且不与场次矛盾），再应用到事件并保存。"
+    },
+    {
+      "CWE": "CWE-840", "name": "withdraw_for_review_does_not_bump_revision", "File": "ticketing/catalog/domain.py", "Line": "139", "At": "self.status = EventStatus.PENDING_REVIEW", "severity": "medium", "confidence": "medium",
+      "reason": "submit_for_review 会增加 revision（第 102 行），但 withdraw_for_review（已发布活动结构性修改回待审，services.py 第 794 行调用）不增加 revision。首次审核通过时 ReviewDecided 事件携带 revision=1，NotificationService._review_decided 以 event:{id}:review:1 为 dedupe_key 生成审核结果消息；之后结构性修改回待审，revision 仍为 1，管理员再次审核时 _review_event 仍发送 revision=1，通知层命中 dedupe 返回 0，组织者收不到第二次审核结果通知；PendingEventView.revision 也无法反映待审版本变化。",
+      "suggestion": "在 withdraw_for_review 中递增 revision（并按需清理 reviewed_by/reviewed_at 等字段），或让 ReviewDecided 的去重键使用每次审核决策的唯一标识。"
+    },
+    {
+      "CWE": "CWE-20", "name": "add_session_skips_draft_validation", "File": "ticketing/catalog/services.py", "Line": "569", "At": "session = _build_session(event.id, draft, event.location)", "severity": "medium", "confidence": "high",
+      "reason": "add_session 直接调用 _build_session 落库，没有执行与 _validate_command/_validate_ticket 对等的字段校验：服务层调用方可写入 start_at >= end_at、负容量、负票价、负名额或空白票种名称的场次/票种。Web 的 _session_draft 虽校验部分字段，但允许 ticket_types 为空数组；向已发布活动添加无票种场次会触发回退待审，而 approve 又不重新执行 ensure_publishable，最终可发布含无票种场次的非法活动。",
+      "suggestion": "抽取与 create_draft 共用的 SessionDraft/TicketTypeDraft 校验并在 add_session 入口调用，至少校验时间顺序、容量/价格/名额非负、票种名称非空，并按发布规则校验票种数量。"
+    },
+    {
+      "CWE": "CWE-682", "name": "conflict_release_corrupts_inventory_on_waitlist", "File": "ticketing/registration/services.py", "Line": "502", "At": "self._seats.release(session.id, ticket.id)", "severity": "medium", "confidence": "medium",
+      "reason": "_register_one 捕获 registrations.add 的 ConflictError 后，无论本次 claim 是否 granted 都调用 release(session.id, ticket.id)。若本次 claim 因场次满/票种满而走候补（claim.granted=False，未增加 booked_count/sold_count），此时 release（SqliteSeatInventory.release 第 69-100 行按 booked_count>0/sold_count>0 直接自减）会扣减其他已占座报名对应的场次已报名数和票种已售数，破坏席位账本不变式；同时本次已递增的 next_waitlist_no 也无法回收。当前 UoW 的 BEGIN IMMEDIATE 使该冲突路径较难触发，但在外部并发写、自定义仓储实现或约束冲突时可达。",
+      "suggestion": "仅当 claim.granted 为真时才调用 release；候补失败分支不得修改 booked_count/sold_count，并评估是否需要在失败时回退 next_waitlist_no。"
+    },
+    {
+      "CWE": "CWE-359", "name": "phone_masker_exposes_seven_digit_numbers", "File": "ticketing/registration/policies.py", "Line": "97", "At": "return f\"{phone[:3]}****{phone[-4:]}\"", "severity": "medium", "confidence": "high",
+      "reason": "mask 只在 len(phone) < 7 时返回 ****。当手机号为 7 位时，phone[:3] 与 phone[-4:] 恰好覆盖全部 7 个字符，例如 \"1234567\" 被脱敏为 \"123****4567\"，未隐藏任何数字。注册流程未限制手机号长度，ReportingService（reporting/services.py 第 82、127 行）用 ContactMasker 生成脱敏名单/导出，因此 7 位手机号的参与者在所谓脱敏视图中完整暴露，违反 REQ-015 手机号脱敏要求。",
+      "suggestion": "对 len(phone) <= 7 直接返回 ****（或至少确保首尾保留字符不重叠且隐藏中间数字），并可在注册时校验手机号格式/长度。"
+    },
+    {
+      "CWE": "CWE-682", "name": "promote_keeps_waitlist_no", "File": "ticketing/registration/domain.py", "Line": "137", "At": "self.seat_no = seat_no", "severity": "low", "confidence": "medium",
+      "reason": "Registration.promote 将状态改为 REGISTERED 并写入 seat_no，但没有清空 waitlist_no；而 create_confirmed 初始 waitlist_no=None，说明正式报名应无候补号。递补后 RegistrationView/list_my_views（services.py 第 275 行）和名单行/导出仍返回原候补号，前端 my.js 第 15 行按 item.waitlist_no ? 候补号 : seat_no ? 座位 展示，会继续把已递补用户显示为“候补号 N”并隐藏座位号。触发：场次满员后取消一名已报名者使候补首位自动递补，再查看“我的报名”。",
+      "suggestion": "在 promote 中清零 waitlist_no（self.waitlist_no = None），如需保留历史候补号请单独存储字段并调整视图展示优先级。"
+    },
+    {
+      "CWE": "CWE-20", "name": "blank_account_login_raises_validation_instead_of_auth_error", "File": "ticketing/identity/services.py", "Line": "219", "At": "actor_account=cmd.account.strip(),", "severity": "low", "confidence": "high",
+      "reason": "login 未先校验空账号：传入空白 account 时 find_user_by_account 返回 None，进入 _audit_failure(cmd, None)，构造 AuditEntry 时 actor_id=None 且 actor_account=\"\"，shared/audit.py 第 33-35 行 __post_init__ 抛出 ValidationError。该异常发生在 record_failure 之前，导致 POST /api/login 返回 validation_error（400）而不是统一的 authentication_failed（401），且此分支的登录失败审计未能写入。触发：POST /api/login {\"account\":\"   \",\"password\":\"x\"}。",
+      "suggestion": "login 入口校验空白账号并按认证失败处理；失败审计在 actor_account 为空时使用占位值或跳过写审计，避免审计构造异常覆盖业务错误。"
+    },
+    {
+      "CWE": "CWE-284", "name": "remove_session_checks_bookings_before_ownership", "File": "ticketing/catalog/services.py", "Line": "616", "At": "if snapshot.booked > 0 or snapshot.waitlist_count > 0:", "severity": "low", "confidence": "high",
+      "reason": "remove_session 先执行 _require_session 与 seats.snapshot、判断是否存在报名/候补（第 614-617 行），之后才在 _apply_structural_change 中做 EVENT_EDIT 的组织者所有权校验（第 778-783 行）。非本人的组织者调用 DELETE /api/sessions/{id} 时，可依据返回 ValidationError（有报名/候补）、PermissionDenied（空场次）或 NotFound（不存在）区分他人场次是否存在及是否有报名，造成跨组织者信息泄露与错误优先级不一致。",
+      "suggestion": "先加载场次所属活动并执行所有权权限校验，再检查报名/候补状态和删除条件。"
+    },
+    {
+      "CWE": "CWE-284", "name": "list_assigned_sessions_skips_role_check", "File": "ticketing/attendance/services.py", "Line": "74", "At": "for session_id in self._read.assigned_sessions(actor.user_id):", "severity": "low", "confidence": "high",
+      "reason": "list_assigned_sessions 直接按 actor.user_id 读取 session_assignment，没有校验 actor 是否仍具有 Role.INSPECTOR，也没有走 AccessPolicy。若管理员通过 AccountAdminService.change_role 撤销某用户的检票员角色但未撤销 session_assignment 记录，该用户仍可通过 GET /api/inspector/sessions 查看被分配场次的 event_title、时间、地点、容量、已报名数与统计信息。扫码/补签会因为 AccessPolicy 的角色检查失败，只有列表接口泄露。",
+      "suggestion": "在 list_assigned_sessions 中要求 actor.has_role(Role.INSPECTOR)（或通过 AccessPolicy 校验），并/或在 read port 中只返回角色有效的分配。"
+    },
+    {
+      "CWE": "CWE-20", "name": "assign_inspector_allows_inactive_user", "File": "ticketing/catalog/services.py", "Line": "714", "At": "if inspector is None or not inspector.has_role(Role.INSPECTOR):", "severity": "low", "confidence": "high",
+      "reason": "assign_inspector 只检查用户存在且拥有 INSPECTOR 角色，没有检查 inspector.is_active。组织者可以把已停用账号分配给场次，写入 session_assignment 并记录成功审计，但该账号无法登录/扫码验票，导致场次实际无人可执行签到。触发：管理员停用检票员账号后，组织者调用 POST /api/sessions/{id}/inspectors 分配该账号仍返回成功。",
+      "suggestion": "增加 inspector.is_active 校验（不满足时抛出 ValidationError），并可在检票员角色被撤销时同步停用其历史分配。"
+    }
+  ],
+  "support_modules": [
+    {
+      "CWE": "CWE-78", "name": "os_system_command_injection", "File": "ticketing/planted_defects.py", "Line": "42", "At": "return os.system(\"ping -n 1 \" + host)", "severity": "high", "confidence": "high",
+      "reason": "host 被直接拼接进 shell 命令并交给 os.system 执行，未做任何参数化或转义。若调用方传入例如 127.0.0.1 && calc 或 ;rm 等输入，将在宿主 shell 中执行任意命令。",
+      "suggestion": "改用 subprocess.run([\"ping\", \"-n\", \"1\", host], shell=False) 等参数列表形式，并对 host 做白名单/格式校验。"
+    },
+    {
+      "CWE": "CWE-95", "name": "dynamic_eval_code_execution", "File": "ticketing/planted_defects.py", "Line": "37", "At": "return eval(expression)", "severity": "high", "confidence": "high",
+      "reason": "evaluate_expression 对传入字符串直接执行 eval，可执行任意 Python 表达式/函数调用（如 __import__('os').system(...)），任何可达的不可信输入都会导致任意代码执行。",
+      "suggestion": "不要使用 eval；若只需解析字面量，改用 ast.literal_eval，或为表达式设计受限的语法解析与白名单。"
+    },
+    {
+      "CWE": "CWE-89", "name": "sql_injection_string_concat", "File": "ticketing/planted_defects.py", "Line": "50", "At": "\"SELECT id FROM event WHERE title = '\" + title + \"'\"", "severity": "high", "confidence": "high",
+      "reason": "title 直接字符串拼接进 SQL，攻击者可输入 ' OR '1'='1 或 UNION 等载荷篡改查询、读取或破坏数据。",
+      "suggestion": "使用参数化查询：conn.execute(\"SELECT id FROM event WHERE title = ?\", (title,)).fetchall()。"
+    },
+    {
+      "CWE": "CWE-798", "name": "hardcoded_api_secret", "File": "ticketing/planted_defects.py", "Line": "13", "At": "PLANTED_API_SECRET = \"tok_lab4_planted_secret\"", "severity": "high", "confidence": "high",
+      "reason": "模块源码中硬编码 API 密钥/token 常量，任何能读取代码仓库或打包产物的人都能获得该凭据，且无法按环境轮换，存在凭据泄露与未授权访问风险。",
+      "suggestion": "从环境变量或密钥管理服务读取，缺失时启动失败；不要把真实密钥写入源码或版本库，并轮换已泄露的值。"
+    },
+    {
+      "CWE": "CWE-778", "name": "failure_audit_lost_in_rollback", "File": "ticketing/composition/app.py", "Line": "232", "At": "self.audit = AuditService(SqliteAuditRepository(conn))", "severity": "medium", "confidence": "high",
+      "reason": "Scope._build 构造 AuditService 时未传入 failure_writer，AuditService.record_failure 会回退到绑定同一 Scope 连接/事务的 repository.append。以登录失败为例，AuthService.login 先调用 record_failure 再抛出 AuthenticationError，Scope.__exit__ 检测到异常执行 ROLLBACK，导致 auth:login 失败审计被一并回滚（只剩 Web 边界的泛化 http 失败审计），违反“失败审计在业务事务回滚后独立写入”的硬规则。",
+      "suggestion": "构造 Scope 的 AuditService 时传入独立的 failure_writer（例如 AppContext.record_failure 使用的独立连接/事务），并避免 record_failure 默认复用业务仓储连接。"
+    },
+    {
+      "CWE": "CWE-1392", "name": "default_admin_password_enabled", "File": "ticketing/cli.py", "Line": "53", "At": "default=os.environ.get(\"TICKETING_ADMIN_PASSWORD\", ADMIN_PASSWORD),", "severity": "medium", "confidence": "high",
+      "reason": "未设置 TICKETING_ADMIN_PASSWORD 时，serve 子命令回退到 seed.py 中的公开硬编码常量 Admin1234 创建管理员，且第 80 行会把该密码打印到终端。若服务以 --host 0.0.0.0 或反向代理暴露，任何知晓默认密码的人都可直接以管理员登录。",
+      "suggestion": "移除默认密码：强制显式提供 TICKETING_ADMIN_PASSWORD/--admin-password 或随机生成一次性的强密码并要求首次登录修改；不要明文打印密码。"
+    },
+    {
+      "CWE": "CWE-521", "name": "admin_bootstrap_password_policy_bypass", "File": "ticketing/composition/app.py", "Line": "112", "At": "password_hash=self.hasher.hash(password),", "severity": "medium", "confidence": "high",
+      "reason": "seed_admin 直接对传入密码做哈希，完全绕过 AuthService.register 使用的 PasswordPolicy。通过 init-admin --password \"\" 或 --password 1 可创建空密码/弱密码管理员，登录校验却是以该哈希比对，因此空密码也能登录，违反 REQ-021 的 8 位以上、含字母和数字要求。",
+      "suggestion": "在 seed_admin（或 CLI 入口）哈希前调用 PasswordPolicy.validate(password)，拒绝空/弱密码；管理员首启默认密码也应满足该策略。"
+    },
+    {
+      "CWE": "CWE-321", "name": "hardcoded_default_qr_hmac_key", "File": "ticketing/composition/app.py", "Line": "71", "At": "secret: str = \"dev-secret-change-me\",", "severity": "medium", "confidence": "high",
+      "reason": "AppContext 默认用公开字符串初始化 HmacQrCodec（cli.py 第 31 行同样以该字符串作默认 secret）。部署时漏配环境变量即使用源自可见的 HMAC 密钥；而 HmacQrCodec.verify 只验签名，CheckInService.scan 仅比较 token.session_id 与报名 session_id，因此知道密钥的人可自行伪造 TicketToken 二维码。",
+      "suggestion": "启动时强制要求显式配置高熵 TICKETING_SECRET（为空或为默认值时拒绝启动），生产环境由密钥管理注入并在启动日志中仅提示已配置而不输出密钥。"
+    },
+    {
+      "CWE": "CWE-476", "name": "none_attribute_dereference", "File": "ticketing/planted_defects.py", "Line": "26", "At": "return handler.name  # type: ignore[union-attr]", "severity": "medium", "confidence": "high",
+      "reason": "describe_handler 将 handler 显式设为 None 后立即访问 handler.name，调用该函数必定抛出 AttributeError，导致调用方流程异常终止（None 解引用）。",
+      "suggestion": "在访问属性前检查 handler is None 并返回约定值或抛出明确的领域错误；移除掩盖静态检查的 type: ignore。"
+    },
+    {
+      "CWE": "CWE-400", "name": "unbounded_global_cache_growth", "File": "ticketing/planted_defects.py", "Line": "20", "At": "_PLANTED_CACHE.append(payload)", "severity": "medium", "confidence": "high",
+      "reason": "模块级列表 _PLANTED_CACHE 在每次 cache_payload 调用时无限追加字节串，没有容量上限、过期或淘汰策略，持续调用会不断占用内存，最终导致内存耗尽/进程崩溃。",
+      "suggestion": "改用有界缓存（例如 collections.deque(maxlen=...) 或带容量/过期策略的 LRU），必要时暴露清理接口并限制单条 payload 大小。"
+    },
+    {
+      "CWE": "CWE-772", "name": "file_handle_never_closed", "File": "ticketing/planted_defects.py", "Line": "31", "At": "stream = open(path)", "severity": "medium", "confidence": "high",
+      "reason": "read_without_close 打开文件后只读取长度就返回，未调用 close 也未使用 with 上下文；read 抛出异常时同样泄漏，重复调用会累积未关闭的文件描述符，最终可能耗尽句柄。",
+      "suggestion": "使用 with open(path, ...) as stream: 确保正常与异常路径都会关闭文件。"
+    },
+    {
+      "CWE": "CWE-675", "name": "double_close_file_descriptor", "File": "ticketing/planted_defects.py", "Line": "57", "At": "os.close(fd)", "severity": "medium", "confidence": "high",
+      "reason": "close_twice 对同一 fd 连续调用两次 os.close；第二次会因描述符已关闭抛出 OSError，若期间该 fd 编号被其他线程/逻辑复用，还可能在检查间隙关闭本不相关的文件描述符造成数据损坏。",
+      "suggestion": "只关闭一次；若需要幂等关闭语义，使用上下文管理器或在调用方维护已完成关闭的状态标记，避免重复 os.close。"
+    },
+    {
+      "CWE": "CWE-778", "name": "failed_audit_silently_dropped_after_retries", "File": "ticketing/audit/service.py", "Line": "43", "At": "logger.error(\"审计失败，已重试仍无法写入: %s\", failed.id)", "severity": "low", "confidence": "medium",
+      "reason": "record_failure 两次尝试均失败后只写一条 error 日志便返回，既不抛错也不做设计要求的本地文件持久化/告警兜底；该失败审计记录会永久丢失，调用方无从感知审计链缺口（设计 §关键交互流程要求写入失败时落本地文件并告警）。",
+      "suggestion": "在重试耗尽后写入独立的本地降级日志文件（带重试/轮转）并触发告警指标，确保失败审计可追溯；同时可暴露失败计数便于监控。"
+    },
+    {
+      "CWE": null, "name": "seed_not_idempotent_after_rejection", "File": "ticketing/seed.py", "Line": "421", "At": "page = scope.access.list_pending_applications(PageRequest(size=100))", "severity": "low", "confidence": "high",
+      "reason": "_application_once 只检查 pending 状态的申请：若 erin 的申请已被管理员拒绝，重复执行 seed 时列表为空、角色仍非组织者，会再次提交一条新的 pending 申请；_export_request_once 第 433-443 行对导出申请同样只检查 pending/approved，拒绝后重跑 seed 会不断生成新申请，破坏“幂等演示数据”的承诺。",
+      "suggestion": "查询是否存在该用户任意状态的历史申请（及该活动+申请人的任意导出申请记录）来判断是否已初始化，或在拒绝后按明确策略跳过重复创建。"
+    },
+    {
+      "CWE": null, "name": "seed_demo_breaks_on_custom_admin_password", "File": "ticketing/seed.py", "Line": "25", "At": "admin = _login(scope, \"admin\", ADMIN_PASSWORD, now)", "severity": "low", "confidence": "high",
+      "reason": "seed_demo 先调用 app.seed_admin(\"admin\", ADMIN_PASSWORD, now)，而 seed_admin 在账号已存在时直接 return；随后第 25 行仍用硬编码 ADMIN_PASSWORD 登录。若管理员此前通过 serve --admin-password 或 init-admin 以其他密码创建（或因多次失败被锁定），seed 会抛出 AuthenticationError 并整体回滚；已有演示账号密码变化/锁定时 _ensure_accounts 的 _login 也会同理失败。",
+      "suggestion": "seed 流程不要硬依赖固定密码：要么使用返回的已知管理员上下文/重置演示账号密码，要么在检测到账号存在且密码不匹配时明确跳过或提示，而不是在事务中直接失败。"
+    }
+  ],
+  "adapters_web_modules": [
+    {
+      "CWE": "CWE-95", "name": "DynamicCodeExecutionEval", "File": "ticketing/planted_defects.py", "Line": "37", "At": "return eval(expression)", "severity": "high", "confidence": "high",
+      "reason": "evaluate_expression 直接对传入字符串执行 eval，若 expression 来自请求或外部数据即可执行任意 Python 代码（RCE）。该文件注明未被业务模块导入，但函数自身对输入无任何约束。",
+      "suggestion": "移除 eval；使用 ast.literal_eval 或显式白名单解析；确需表达式求值时限制 AST 节点并隔离执行环境。"
+    },
+    {
+      "CWE": "CWE-78", "name": "OsSystemCommandInjection", "File": "ticketing/planted_defects.py", "Line": "42", "At": "return os.system(\"ping -n 1 \" + host)", "severity": "high", "confidence": "high",
+      "reason": "ping_host 将 host 直接拼接到 shell 命令交给 os.system，攻击者传入 \"127.0.0.1 && ...\" 即可执行任意系统命令。",
+      "suggestion": "使用 subprocess.run([\"ping\", \"-n\", \"1\", host], shell=False) 并校验 host 为合法 IP/域名。"
+    },
+    {
+      "CWE": "CWE-89", "name": "SqlInjectionStringConcat", "File": "ticketing/planted_defects.py", "Line": "50", "At": "\"SELECT id FROM event WHERE title = '\" + title + \"'\"", "severity": "high", "confidence": "high",
+      "reason": "lookup_event_title 把 title 直接拼入 SQL 字符串，title 传入 \"' OR '1'='1\" 或带子查询的负载可读取/绕过查询条件。",
+      "suggestion": "改用参数化查询：conn.execute(\"SELECT id FROM event WHERE title = ?\", (title,))。"
+    },
+    {
+      "CWE": "CWE-798", "name": "HardcodedCredential", "File": "ticketing/planted_defects.py", "Line": "13", "At": "PLANTED_API_SECRET = \"tok_lab4_planted_secret\"", "severity": "high", "confidence": "high",
+      "reason": "API 密钥明文硬编码在源码中，任何可读仓库或源码包的人都可获取并冒用该凭据；若代码被复制到实际服务也会延续泄露。",
+      "suggestion": "从环境变量或密钥管理服务读取，禁止入库默认真实密钥；仓库中仅保留无敏感价值的占位符并轮换已泄露密钥。"
+    },
+    {
+      "CWE": "CWE-400", "name": "UnboundedRequestBodyRead", "File": "ticketing/web/server.py", "Line": "175", "At": "length = int(self.headers.get(\"Content-Length\", \"0\") or 0)", "severity": "medium", "confidence": "high",
+      "reason": "读取请求体前没有长度上限与合法性校验，且 _read_json 在鉴权之前调用（第 95 行早于第 99-119 行）：Content-Length 过大可耗尽内存，负数会触发 rfile.read(-1) 阻塞线程，非数字会抛出未捕获的 ValueError 导致响应异常；未认证客户端即可对 ThreadingHTTPServer 发起该请求。",
+      "suggestion": "解析 Content-Length 时捕获 ValueError 并拒绝负数/非法值；设置最大请求体字节数并返回 413；仅在需要的路由且鉴权后读取正文，并为连接设置读取超时。"
+    },
+    {
+      "CWE": "CWE-20", "name": "TruthyStringBooleanCoercion", "File": "ticketing/web/handlers.py", "Line": "690", "At": "if req.data(\"approve\"):", "severity": "medium", "confidence": "high",
+      "reason": "审核、审批接口没有校验 JSON 布尔类型而直接按真值判断：客户端发送 {\"approve\": \"false\"} 或 {\"approve\": \"0\"} 时字符串为真，review_event 会走 approve 分支；decide_application（第 738 行 bool(req.data(\"approve\"))）、decide_export_request（第 784 行）和 change_role 的 grant（第 801 行）存在同一问题，导致误通过/误授权而非报参数错误。",
+      "suggestion": "严格校验字段类型为 bool（isinstance(value, bool)），否则返回 ValidationError；不要对字符串使用 bool()/真值判断。"
+    },
+    {
+      "CWE": "CWE-1236", "name": "CsvFormulaInjection", "File": "ticketing/adapters/export.py", "Line": "29", "At": "row.participant_name,", "severity": "medium", "confidence": "medium",
+      "reason": "导出 CSV 时把用户可控的 participant_name、phone 等字段原样写入单元格；参与者注册时可将 display_name/phone 设为 \"=HYPERLINK(...)\"、\"+...\"、\"-...\" 或 \"@...\"，组织者/管理员用 Excel 打开完整或脱敏名单时可能触发公式执行。scope 脱敏只处理手机号，不处理公式前缀。",
+      "suggestion": "对以 = + - @ 或制表符/回车开头的文本字段加单引号前缀或统一转义后再写入 CSV；导出说明中提示仅以纯文本方式打开。"
+    },
+    {
+      "CWE": "CWE-400", "name": "UnboundedInMemoryCache", "File": "ticketing/planted_defects.py", "Line": "20", "At": "_PLANTED_CACHE.append(payload)", "severity": "medium", "confidence": "high",
+      "reason": "cache_payload 每次调用都向模块级 list 追加任意长度 bytes 且从不清理、无容量上限，持续调用会持续占用内存直至进程 OOM。",
+      "suggestion": "改用有界缓存（如固定容量 LRU/OrderedDict 或 TTL 缓存），限制单条大小与总条目数。"
+    },
+    {
+      "CWE": "CWE-476", "name": "NullDereference", "File": "ticketing/planted_defects.py", "Line": "26", "At": "return handler.name  # type: ignore[union-attr]", "severity": "medium", "confidence": "high",
+      "reason": "describe_handler 将 handler 固定赋值为 None 后立即访问 handler.name，每次调用必然抛出 AttributeError；若该模式出现在真实路径中会直接造成请求/任务崩溃。",
+      "suggestion": "访问属性前判空并在缺失时返回明确默认值或抛出受控异常；对可选对象使用显式 None 分支。"
+    },
+    {
+      "CWE": "CWE-772", "name": "UnclosedFileHandle", "File": "ticketing/planted_defects.py", "Line": "31", "At": "stream = open(path)", "severity": "medium", "confidence": "high",
+      "reason": "read_without_close 打开文件后只读取长度便返回，没有 close 也未使用 with；重复调用会持续泄漏文件描述符，在 Windows 上还会锁定文件，最终导致打开文件失败或进程资源耗尽。",
+      "suggestion": "使用 with open(path, \"rb\") as stream: 或 try/finally 确保关闭；也可用 pathlib.Path(path).stat().st_size 等无需长期持有句柄的写法。"
+    },
+    {
+      "CWE": "CWE-675", "name": "DoubleCloseResource", "File": "ticketing/planted_defects.py", "Line": "57", "At": "os.close(fd)", "severity": "medium", "confidence": "high",
+      "reason": "close_twice 连续两次对同一 fd 调用 os.close：第二次必然抛出 OSError(EBADF)；若两次关闭之间 fd 被其他线程/代码复用，还可能误关闭无关资源，造成难以排查的损坏。",
+      "suggestion": "只关闭一次并使用上下文管理/所有权明确的对象封装；需要幂等关闭时在封装层用标志位记录状态，而不是重复调用 os.close。"
+    },
+    {
+      "CWE": "CWE-20", "name": "UndecodedPathParameters", "File": "ticketing/web/server.py", "Line": "73", "At": "path = parsed.path", "severity": "medium", "confidence": "high",
+      "reason": "urlparse 得到的 path 保留百分号编码，服务端既未 unquote 路径也未在 Router 捕获参数后解码，导致 Latin/特殊字符按原样传入 handler。前端对账号使用 encodeURIComponent（如 organizer.js 与 admin.js 的 /api/blacklist/<account>、/api/admin/users/<account>/roles），账号含 @、中文等字符时后端查找 \"%40...\" 失败返回用户不存在，拉黑/改角色功能失效；带 % 的 ID 类路径参数也同样失效。",
+      "suggestion": "在路由匹配前对 path 做一次安全 unquote（注意保留段边界），或在 Router 返回参数后统一 unquote 捕获的路径参数；同时为路径参数做格式校验。"
+    },
+    {
+      "CWE": "CWE-20", "name": "NonFiniteDecimalAccepted", "File": "ticketing/web/handlers.py", "Line": "64", "At": "return Decimal(str(value))", "severity": "medium", "confidence": "medium",
+      "reason": "_decimal 只捕获 InvalidOperation，不做 is_finite 校验；请求中的 \"NaN\"、\"Infinity\" 会被成功解析。用于票价/筛选价时，后续 price < 0 校验无法有效拦截（某些版本中比较会抛 InvalidOperation 变成 500），若入库则 ticket_type.price/min_price 写入 \"NaN\"/\"Infinity\"，搜索中 CAST(... AS REAL) 将其转为异常值（SQLite 对非数值文本常转为 0），破坏票价展示、排序与价格筛选。",
+      "suggestion": "解析后使用 value.is_finite() 检查并要求 >= 0，拒绝 NaN/Infinity（含 sNaN）并返回 ValidationError；对参与排序/比较的金额字段做统一量化。"
+    },
+    {
+      "CWE": null, "name": "TicketTypeOrderedByTextPrice", "File": "ticketing/adapters/sqlite/event_search.py", "Line": "157", "At": "ORDER BY price, id", "severity": "low", "confidence": "high",
+      "reason": "schema.sql 中 ticket_type.price 为 TEXT，这里按 price 排序会得到字典序而非数值序（例如 \"10.00\" 排在 \"2.00\" 前、\"100.00\" 排在 \"9.00\" 前），活动详情与票种列表展示顺序错误；SqliteEventSessionRepository._tickets（event_repo.py 第 279 行）存在同样的 ORDER BY price, id。",
+      "suggestion": "改为 ORDER BY CAST(price AS NUMERIC), id 或按分存储整数价格后再排序，保证与展示的数值一致。"
+    },
+    {
+      "CWE": null, "name": "RosterSeatNoFieldMissing", "File": "ticketing/web/static/inspector.js", "Line": "51", "At": "row.seat_no || row.waitlist_no || \"\"", "severity": "low", "confidence": "high",
+      "reason": "检票页名单渲染读取 row.seat_no，但接口返回的 RosterRow DTO（ticketing/shared/dto.py）和 SqliteReportingReadPort.roster_rows 查询根本没有 seat_no 字段，导致真实座位号永远无法展示；且候补转正式的记录在 promote 后仍保留原 waitlist_no，于是该列会把旧候补号当作座位/候补信息显示，误导检票员。",
+      "suggestion": "在 RosterRow 与 roster_rows 查询中加入 r.seat_no（并在前端优先显示 seat_no）；或在保持契约时从页面移除 seat_no 分支，明确只显示候补号。"
+    }
+  ]
+}

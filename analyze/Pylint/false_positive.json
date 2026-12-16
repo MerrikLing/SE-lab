@@ -1,0 +1,32 @@
+{
+  "1": {
+    "CWE": "CWE-396",
+    "name": "broad-exception-caught",
+    "File": "ticketing/ops/scheduler.py",
+    "Line": "55",
+    "At": "except Exception:",
+    "Rule": "W0718",
+    "Severity": "warning",
+    "Reason": "误报。调度器任务边界必须捕获所有异常以隔离单个后台任务失败、避免调度线程退出，且随后使用 logger.exception 记录了完整堆栈，不是吞错缺陷。"
+  },
+  "2": {
+    "CWE": null,
+    "name": "redefined-builtin",
+    "File": "ticketing/registration/domain.py",
+    "Line": "61",
+    "At": "id: RegistrationId,",
+    "Rule": "W0622",
+    "Severity": "warning",
+    "Reason": "误报。参数名 id 与领域聚合字段/设计类图命名一致，函数体内没有依赖被遮蔽的内置 id()，仅为命名风格提示而非缺陷。"
+  },
+  "3": {
+    "CWE": null,
+    "name": "arguments-differ",
+    "File": "ticketing/web/server.py",
+    "Line": "68",
+    "At": "def log_message(self, fmt: str, *args) -> None:",
+    "Rule": "W0221",
+    "Severity": "warning",
+    "Reason": "误报。仅重命名了 BaseHTTPRequestHandler.log_message 的首个位置参数（format -> fmt，避免遮蔽内置名），调用方按位置传参，行为不变。"
+  }
+}

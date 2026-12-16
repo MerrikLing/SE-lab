@@ -1,0 +1,11 @@
+{
+  "1": {
+    "CWE": "CWE-284",
+    "name": "assign_inspector_allows_inactive_user",
+    "File": "ticketing/catalog/services.py",
+    "Line": "714",
+    "At": "if inspector is None or not inspector.has_role(Role.INSPECTOR):",
+    "Severity": "low",
+    "Detail": "误报。模型假设存在“管理员停用检票员账号”的功能，但项目没有任何路径把 User.is_active 置为 False（创建用户/seed 均为 True，全仓库仅读取 is_active）；报告所称触发场景在当前系统中不可达，因此该报告不构成实际存在的缺陷。"
+  }
+}

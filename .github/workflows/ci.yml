@@ -1,0 +1,40 @@
+# 工作流名称：在 GitHub Actions 的 Actions 页面显示
+name: Python Project CI
+
+# 触发条件：
+# - 向 main 或 lab3-impl 分支推送代码时自动运行
+# - 有人向 main 分支发起 Pull Request 时自动运行
+on:
+  push:
+    branches: [ main, lab3-impl ]
+  pull_request:
+    branches: [ main ]
+
+# 工作流包含的任务
+jobs:
+  build-and-test:
+    # 运行环境：最新 Ubuntu
+    runs-on: ubuntu-latest
+    # 最小权限：仅读取仓库内容
+    permissions:
+      contents: read
+
+    steps:
+      # 1. 检出仓库代码
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. 配置 Python 3.12（与项目开发/运行版本一致）
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 3. 打印当前 Python 版本，便于排查环境问题
+      - name: Show Python version
+        run: python --version
+
+      # 4. 运行项目全部单元测试（零第三方依赖，使用标准库 unittest）
+      - name: Run unit tests
+        run: |
+          python -m unittest discover -s tests -v

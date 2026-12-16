@@ -1,0 +1,38 @@
+{
+  "1": {
+    "CWE": "CWE-307",
+    "name": "failed_login_state_lost_on_transaction_rollback",
+    "File": "ticketing/identity/services.py",
+    "Line": "109",
+    "At": "self._users.save_user(user)",
+    "Severity": "high",
+    "Detail": "密码错误分支先递增 failed_login_count 并写入 locked_until，随后第 111 行抛出 AuthenticationError；Web 层用 with app.open_scope() 包裹请求，SqliteUnitOfWork.__exit__ 遇异常执行 ROLLBACK，失败计数与锁定状态被整体回滚。连续 5 次错误密码仍不会锁定账号，HTTP 流程下登录节流失效。经阅读 adapters/sqlite/db.py 与 web/server.py 核实为真实缺陷。"
+  },
+  "2": {
+    "CWE": "CWE-20",
+    "name": "approve_publishes_without_publishability_recheck",
+    "File": "ticketing/catalog/services.py",
+    "Line": "288",
+    "At": "event.approve(actor.user_id, comment, now)",
+    "Severity": "high",
+    "Detail": "ensure_publishable 只在 submit_for_review（第 172 行）调用；待审活动仍可被 update_event 与场次/票种结构性方法修改（不限制 PENDING_REVIEW 状态），approve 直接发布而不重新校验必填、时间或至少一个票种等发布条件。核实为真实缺陷。"
+  },
+  "3": {
+    "CWE": "CWE-682",
+    "name": "edit_review_misses_non_boundary_session_time_change",
+    "File": "ticketing/catalog/policies.py",
+    "Line": "89",
+    "At": "getattr(before, field) != getattr(after, field)",
+    "Severity": "medium",
+    "Detail": "EventSnapshot 只保存活动级派生的 start_at/end_at 与场次容量/地点/票价集合，没有逐场次起止时间；修改多场次活动中非最早/最晚场次的时间时，派生边界不变，EditReviewPolicy 不会让已发布活动退回 PENDING_REVIEW。核实为真实缺陷。"
+  },
+  "4": {
+    "CWE": "CWE-359",
+    "name": "phone_masker_exposes_seven_digit_numbers",
+    "File": "ticketing/registration/policies.py",
+    "Line": "97",
+    "At": "return f\"{phone[:3]}****{phone[-4:]}\"",
+    "Severity": "medium",
+    "Detail": "ContactMasker 仅在 len(phone) < 7 时返回 ****；7 位手机号时 phone[:3] 与 phone[-4:] 恰好覆盖全部 7 个字符（如 1234567 -> 123****4567），未隐藏任何数字；注册未限制手机号长度，脱敏名单/导出会泄露完整号码。核实为真实缺陷。"
+  }
+}

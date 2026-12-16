@@ -1,0 +1,46 @@
+{
+  "1": {
+    "CWE": "CWE-95",
+    "name": "blacklist",
+    "File": "ticketing/planted_defects.py",
+    "Line": "37",
+    "At": "return eval(expression)",
+    "Rule": "B307",
+    "Severity": "medium",
+    "Confidence": "high",
+    "Detail": "主动植入的 eval 调用，可执行任意 Python 表达式。报告真实。"
+  },
+  "2": {
+    "CWE": "CWE-78",
+    "name": "start_process_with_a_shell",
+    "File": "ticketing/planted_defects.py",
+    "Line": "42",
+    "At": "return os.system(\"ping -n 1 \" + host)",
+    "Rule": "B605",
+    "Severity": "high",
+    "Confidence": "high",
+    "Detail": "主动植入的命令注入：host 直接拼接到 shell 命令并交给 os.system。报告真实。"
+  },
+  "3": {
+    "CWE": "CWE-89",
+    "name": "hardcoded_sql_expressions",
+    "File": "ticketing/planted_defects.py",
+    "Line": "50",
+    "At": "\"SELECT id FROM event WHERE title = '\" + title + \"'\"",
+    "Rule": "B608",
+    "Severity": "medium",
+    "Confidence": "medium",
+    "Detail": "主动植入的 SQL 注入：title 通过字符串拼接进入 SQL。报告真实。"
+  },
+  "4": {
+    "CWE": "CWE-321",
+    "name": "hardcoded_password_default",
+    "File": "ticketing/composition/app.py",
+    "Line": "67",
+    "At": "secret: str = \"dev-secret-change-me\"",
+    "Rule": "B107",
+    "Severity": "low",
+    "Confidence": "medium",
+    "Detail": "HMAC 二维码签名密钥使用硬编码默认值 dev-secret-change-me（实际默认参数位于第 71 行，Bandit 将报告行归属到函数定义行 67）；README 虽提示生产必须替换，但源码默认值真实存在且可伪造票证。"
+  }
+}

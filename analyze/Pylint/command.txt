@@ -1,0 +1,1 @@
+python -m pylint ticketing --recursive=y --disable=C,R --output-format=json > analyze/Pylint/pylint_report.json

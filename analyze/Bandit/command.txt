@@ -1,0 +1,1 @@
+python -m bandit -r ticketing -f json -o analyze/Bandit/bandit_report.json

@@ -1,0 +1,13 @@
+{
+  "1": {
+    "CWE": "CWE-89",
+    "name": "hardcoded_sql_expressions",
+    "File": "ticketing/adapters/sqlite/audit_repo.py",
+    "Line": "63",
+    "At": "f\"SELECT COUNT(*) FROM audit_entry{where}\", params",
+    "Rule": "B608",
+    "Severity": "medium",
+    "Confidence": "medium",
+    "Reason": "误报。where 只由代码内固定字面量片段（如 target_type = ?）以 AND 拼接，所有用户输入值都通过 params 绑定参数传入；f-string 未插入任何外部数据，不存在 SQL 注入。同一规则在 event_search.py:81（排序字段经 SortPlan 白名单）、registration_repo.py:188（占位符由常量生成）也是同类误报。"
+  }
+}
