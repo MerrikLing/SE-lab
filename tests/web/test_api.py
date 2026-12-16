@@ -164,6 +164,25 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(payload["data"]["user"]["account"], "dave")
         self.assertIn("registration:create", payload["data"]["actions"])
 
+    def test_failed_login_throttle_persists_over_http(self) -> None:
+        for _ in range(5):
+            status, payload = self.call(
+                "POST",
+                "/api/login",
+                {"account": "alice", "password": "wrongpass1"},
+            )
+            self.assertEqual(status, 401)
+            self.assertEqual(
+                payload["error"]["code"], "authentication_failed"
+            )
+        status, payload = self.call(
+            "POST",
+            "/api/login",
+            {"account": "alice", "password": PASSWORD},
+        )
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"]["code"], "account_locked")
+
     def test_search_and_detail(self) -> None:
         token = self.login("alice")
 
@@ -584,6 +603,47 @@ class ApiTest(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertIn("13800000000", content.decode("utf-8-sig"))
+
+    def test_non_finite_price_is_rejected_with_400(self) -> None:
+        organizer = self.login("org")
+        for raw in ("sNaN", "NaN", "Infinity", "-Infinity"):
+            with self.subTest(raw=raw):
+                body = self.event_body()
+                body["sessions"][0]["ticket_types"][0]["price"] = raw
+                status, payload = self.call(
+                    "POST", "/api/events", body, token=organizer
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(payload["error"]["code"], "validation_error")
+
+    def test_review_rejects_non_boolean_approve(self) -> None:
+        organizer = self.login("org")
+        admin = self.login("admin", "Admin1234")
+        status, created = self.call(
+            "POST", "/api/events", self.event_body(), token=organizer
+        )
+        self.assertEqual(status, 201)
+        event_id = created["data"]["event_id"]
+        status, _ = self.call(
+            "POST", f"/api/events/{event_id}/submit", token=organizer
+        )
+        self.assertEqual(status, 200)
+
+        status, payload = self.call(
+            "POST",
+            f"/api/admin/events/{event_id}/review",
+            {"approve": "false", "comment": "x"},
+            token=admin,
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload["error"]["code"], "validation_error")
+
+        status, pending = self.call(
+            "GET", "/api/admin/events/pending", token=admin
+        )
+        self.assertIn(
+            event_id, [item["event_id"] for item in pending["data"]["items"]]
+        )
 
 
 if __name__ == "__main__":

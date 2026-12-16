@@ -16,7 +16,11 @@ from ticketing.catalog.dto import (
 from ticketing.identity.dto import LoginCommand, RegisterUserCommand, UserSummary
 from ticketing.registration.dto import RegisterCommand
 from ticketing.shared.dto import AuditFilter, EventSearchCriteria, PageRequest, SortSpec
-from ticketing.shared.errors import ValidationError
+from ticketing.shared.errors import (
+    AccountLocked,
+    AuthenticationError,
+    ValidationError,
+)
 from ticketing.shared.types import (
     EventId,
     EventSessionId,
@@ -61,9 +65,12 @@ def _decimal(value: str | None) -> Decimal | None:
     if value in (None, ""):
         return None
     try:
-        return Decimal(str(value))
+        parsed = Decimal(str(value))
     except InvalidOperation as exc:
         raise ValidationError(f"金额格式无效：{value}") from exc
+    if not parsed.is_finite():
+        raise ValidationError(f"金额格式无效：{value}")
+    return parsed
 
 
 def _int(value: str | None, default: int) -> int:
@@ -73,6 +80,17 @@ def _int(value: str | None, default: int) -> int:
         return int(value)
     except ValueError as exc:
         raise ValidationError(f"数字格式无效：{value}") from exc
+
+
+def _bool(req: Request, name: str, default: bool | None = None) -> bool:
+    if name not in req.body:
+        if default is not None:
+            return default
+        raise ValidationError(f"必须指定 {name}")
+    value = req.body[name]
+    if type(value) is not bool:
+        raise ValidationError(f"{name} 必须是布尔值")
+    return value
 
 
 def _sorts(raw: str | None) -> tuple[SortSpec, ...]:
@@ -104,14 +122,20 @@ def _criteria(req: Request) -> EventSearchCriteria:
 
 
 def login(req: Request):
-    result = req.scope.auth.login(
-        LoginCommand(
-            account=_text(req, "account"),
-            password=str(req.data("password", "")),
-            ip=req.ip,
-            now=req.now(),
+    try:
+        result = req.scope.auth.login(
+            LoginCommand(
+                account=_text(req, "account"),
+                password=str(req.data("password", "")),
+                ip=req.ip,
+                now=req.now(),
+            )
         )
-    )
+    except (AuthenticationError, AccountLocked):
+        # 登录失败计数/锁定与失败审计写在当前事务中；
+        # 异常离开 with scope 会触发回滚，因此先提交再向上抛出。
+        req.scope.uow.commit()
+        raise
     return 200, {
         "token": result.token,
         "user": UserSummary.from_user(result.user),
@@ -685,9 +709,7 @@ def pending_events(req: Request):
 
 
 def review_event(req: Request, event_id: str):
-    if "approve" not in req.body:
-        raise ValidationError("必须指定 approve")
-    if req.data("approve"):
+    if _bool(req, "approve"):
         event = req.scope.review.approve(
             EventId(event_id),
             req.data("comment"),
@@ -731,11 +753,9 @@ def pending_applications(req: Request):
 
 
 def decide_application(req: Request, application_id: str):
-    if "approve" not in req.body:
-        raise ValidationError("必须指定 approve")
     application = req.scope.account_admin.approve_organizer(
         application_id,
-        bool(req.data("approve")),
+        _bool(req, "approve"),
         _text(req, "note"),
         req.require_actor(),
         req.now(),
@@ -777,11 +797,9 @@ def pending_export_requests(req: Request):
 
 
 def decide_export_request(req: Request, request_id: str):
-    if "approve" not in req.body:
-        raise ValidationError("必须指定 approve")
     item = req.scope.reporting.approve_full_export(
         request_id,
-        bool(req.data("approve")),
+        _bool(req, "approve"),
         _text(req, "note"),
         req.require_actor(),
         req.now(),
@@ -798,7 +816,7 @@ def change_role(req: Request, account: str):
     target = req.scope.account_admin.change_role(
         user,
         role,
-        bool(req.data("grant", True)),
+        _bool(req, "grant", default=True),
         req.require_actor(),
         req.now(),
     )
